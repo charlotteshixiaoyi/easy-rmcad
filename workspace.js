@@ -1,0 +1,1091 @@
+/* Integrated event and call workspace. The original board remains the map renderer. */
+(() => {
+    'use strict';
+    const C = window.DispatchCore;
+    if (!C) return;
+    const $ = id => document.getElementById(id);
+    const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const uid = () => crypto.randomUUID ? crypto.randomUUID() : 'id_' + Date.now().toString(36) + Math.random().toString(36).slice(2);
+    const OUTCOMES = ['Discharged (Self)', 'No Medical Merit', 'Refusal of Care', 'UTL / GOA', 'Transported to Main Medical', 'Transferred to EMS'];
+    const CANCELLATION_REASONS = ['Cancelled by reporting party', 'Duplicate call', 'Unable to locate', 'No patient found', 'Dispatched in error'];
+    const clinicVisibilityKey = 'ems-dispatch-show-clinic-patients';
+    let showClinicPatients = true;
+    try { showClinicPatients = localStorage.getItem(clinicVisibilityKey) !== 'false'; } catch {}
+    const localKey = 'ems-dispatch-training-workspace-v1';
+    const timeFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+    const dateFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', year: 'numeric' });
+    const when = n => n ? timeFormat.format(n) : 'Not recorded';
+    const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    let mode = 'loading', user = null, csrf = '', current = null, audit = [], eventList = [], training = { schemaVersion: 1, events: [], audit: {} };
+    let applying = false, busy = false, pendingRemote = null, boardTimer = null, selectedCallId = null, callFilter = 'open', query = '';
+    let toastTimer, polling = false, trainingSaveFailed = false;
+    const callHistory = new Map();
+    let confirmed = null, confirmedAudit = [], queue = [], draining = false, lastBoardPaint = null;
+    const original = { saveBoard, renderBoard, renderVenueMap, renderVenueUnits, renderVenueInspector, renderTimestamps, updateStatus, cycleTeamStatus, moveTeam, deleteTeam, toggleMealBreak, setDispatchMode, setView, undoChange };
+
+    Object.assign(statusNames, { dispatched: 'Dispatched', resource: 'Resource task', onscene: 'On scene', availableonscene: 'Available on scene', transportarrived: 'Transport arrived', break: 'Break', offduty: 'Off duty', roaming: 'Available' });
+    const main = document.querySelector('main.wrap');
+    document.body.classList.add('has-workspace');
+    const content = document.createElement('div'); content.className = 'dispatch-main';
+    while (main.firstChild) content.append(main.firstChild);
+    const shell = document.createElement('div'); shell.className = 'workspace-shell'; shell.append(content); main.append(shell);
+    const strip = document.createElement('section'); strip.className = 'event-strip'; strip.setAttribute('aria-label', 'Event and connection');
+    strip.innerHTML = `<div class="event-picker"><label for="event-select">Event</label><select id="event-select" aria-label="Select event"><option>Loading events…</option></select><span id="event-caption"></span></div>
+        <label class="year-filter">Year<select id="event-year" aria-label="Filter event year"><option value="all">All years</option></select></label>
+        <div class="event-buttons"><button id="new-event" class="secondary-btn" type="button">New event</button><details id="event-menu" class="event-menu"><summary>Event tools</summary><div>
+        <button type="button" data-event-tool="edit">Event details</button><button type="button" data-event-tool="status" id="event-status-action">Close event</button><button type="button" data-event-tool="access" id="event-access-action" hidden>Manage access</button>
+        <button type="button" data-event-tool="export">Download event backup</button><button type="button" data-event-tool="csv">Export calls as CSV</button><button type="button" data-event-tool="import" id="training-import-action">Restore training backup</button><button type="button" data-event-tool="example" id="training-example-action">New training example</button>
+        <button type="button" data-event-tool="logout" id="signout-action" hidden>Sign out</button></div></details></div>
+        <div id="connection-state" role="status" aria-live="polite">Checking connection…</div>`;
+    main.prepend(strip);
+    const banner = document.createElement('div'); banner.className = 'workspace-banner'; banner.id = 'workspace-banner'; banner.setAttribute('role', 'status'); strip.after(banner);
+    const dock = document.createElement('section'); dock.id = 'call-dock'; dock.className = 'call-console'; dock.setAttribute('aria-label', 'Call logging');
+    dock.innerHTML = `<div class="call-console-toolbar">
+        <div class="call-console-heading"><div class="dispatch-level level-meter" role="status" aria-live="polite" aria-atomic="true" title="Available units"><span>Level</span><strong data-level-value>0</strong></div><div class="call-console-title"><h2>Calls</h2><span class="call-counts"><span><b id="pending-count">0</b> pending</span><span><b id="active-count">0</b> assigned</span></span></div></div>
+        <div class="call-console-tools"><div class="call-view-controls"><div class="call-filters" role="group" aria-label="Call list"><button type="button" data-call-filter="open" aria-pressed="true">Open calls <span id="open-call-count" class="call-filter-count">0</span></button><button type="button" data-call-filter="closed" aria-pressed="false">Closed calls <span id="closed-count" class="call-filter-count">0</span></button></div><label class="clinic-patient-toggle"><input id="show-clinic-patients" type="checkbox" role="switch">Show patients in clinic</label></div><label class="call-search-field"><span class="sr-only">Find a call or team</span><input id="call-search" type="search" placeholder="Find call or team" maxlength="120"></label></div>
+        <div class="call-console-actions"><button type="button" id="new-call" class="primary-btn">Incoming call</button></div></div>
+        <div id="resource-summary" class="resource-summary" hidden></div><div class="call-table-scroll" id="call-scroll"><table class="dispatch-call-table" aria-label="Calls and dispatch actions"><colgroup><col class="call-id-col"><col class="call-reporter-col"><col class="call-location-col"><col class="call-unit-col"><col class="call-response-col"><col class="call-age-col"><col class="call-sex-col"><col class="call-info-col"><col class="call-nature-col"><col class="call-outcome-col"><col class="call-actions-col"></colgroup><thead><tr><th scope="col">Call</th><th scope="col">Reporting party</th><th scope="col">Location</th><th scope="col">Unit</th><th scope="col">Response</th><th scope="col">Age</th><th scope="col">Sex</th><th scope="col">CC / Notes</th><th scope="col">Nature of call</th><th scope="col">Outcome / resolution</th><th scope="col">Actions</th></tr></thead><tbody id="call-list"></tbody></table></div><datalist id="call-post-suggestions"></datalist>`;
+    shell.prepend(dock);
+    $('show-clinic-patients').checked = showClinicPatients;
+    const globalDispatchControls = document.querySelector('.dispatch-mode-controls');
+    dock.querySelector('.call-console-actions').prepend(globalDispatchControls);
+
+
+    const dialog = document.createElement('dialog'); dialog.id = 'workspace-dialog'; dialog.className = 'workspace-dialog'; dialog.setAttribute('aria-labelledby', 'dialog-title'); document.body.append(dialog);
+    const toast = document.createElement('div'); toast.id = 'workspace-toast'; toast.className = 'workspace-toast'; toast.hidden = true; toast.setAttribute('role', 'status'); toast.setAttribute('aria-live', 'polite'); document.body.append(toast);
+    const restoreInput = document.createElement('input'); restoreInput.type = 'file'; restoreInput.accept = '.json,application/json'; restoreInput.hidden = true; document.body.append(restoreInput);
+    const printSheet = document.createElement('section'); printSheet.id = 'dispatch-print-sheet'; document.body.append(printSheet);
+    document.querySelector('.venue-legend [data-status="onscene"]').textContent = 'On scene';
+    const dispatchedLegend = document.createElement('span'); dispatchedLegend.dataset.status = 'dispatched'; dispatchedLegend.textContent = 'Dispatched';
+    document.querySelector('.venue-legend').prepend(dispatchedLegend);
+
+    function notify(message, error = false) {
+        clearTimeout(toastTimer); toast.textContent = message; toast.dataset.error = String(error); toast.hidden = false;
+        toastTimer = setTimeout(() => { toast.hidden = true; }, error ? 14000 : 5000);
+    }
+    function readonly() { return !!pendingRemote || !current || current.status === 'closed' || user?.role === 'viewer' || mode === 'loading'; }
+    function setBusy(value) {
+        busy = value; content.inert = !!pendingRemote || user?.role === 'viewer' || !current || current.status === 'closed';
+        content.setAttribute('aria-busy', String(value));
+        $('new-call').disabled = readonly(); $('new-event').disabled = value || !!pendingRemote || user?.role === 'viewer' || mode === 'loading';
+        $('event-select').disabled = value || !!pendingRemote;
+        $('connection-state').textContent = pendingRemote ? 'Save unconfirmed' : value ? 'Saving…' : mode === 'shared' ? user?.username || 'Sign in' : trainingSaveFailed ? 'Not saved' : '';
+        for (const id of ['save-indicator', 'dispatch-mode-save']) {
+            const indicator = $(id); if (!indicator) continue;
+            const failed = !!pendingRemote || trainingSaveFailed;
+            indicator.textContent = pendingRemote ? 'Save unconfirmed. Retry when connected.' : trainingSaveFailed ? 'Changes not saved. Download an event backup.' : '';
+            indicator.dataset.error = String(failed); indicator.hidden = !failed;
+        }
+        for (const fieldset of dialog.querySelectorAll('fieldset')) fieldset.disabled = value || (fieldset.id === 'resource-checks' && (readonly() || !C.active(current?.calls.find(c => c.id === selectedCallId) || { stage: 'closed' })));
+    }
+    async function api(path, options = {}) {
+        const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), 10000);
+        try {
+            const response = await fetch('./api/' + path, { credentials: 'same-origin', cache: 'no-store', ...options, headers: { ...(options.body ? { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf } : {}), ...options.headers }, signal: controller.signal });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) { const e = new Error(data.error || `Request failed (${response.status}).`); e.status = response.status; e.data = data; throw e; }
+            return data;
+        } finally { clearTimeout(timer); }
+    }
+    function saveTraining() {
+        const i = training.events.findIndex(e => e.id === current.id);
+        if (i < 0) training.events.push(current); else training.events[i] = current;
+        training.audit[current.id] = audit;
+        try { localStorage.setItem(localKey, JSON.stringify(training)); trainingSaveFailed = false; }
+        catch { trainingSaveFailed = true; notify('Training changes could not be saved in this browser. Download an event backup before closing.', true); $('connection-state').textContent = 'Training: not saved'; }
+        eventList = training.events;
+    }
+    function eventVenue(venueName) {
+        return /^bill\s*graham(?:\s+civic\s+auditorium)?$/i.test(String(venueName || '').trim().replace(/[-_]+/g, ' ')) ? 'bill-graham' : '';
+    }
+    function applyCurrent() {
+        if (!current) { setBusy(busy); renderAll(); return; }
+        const venue = eventVenue(current.venueName);
+        const displayBoard = {
+            ...current.board,
+            venue,
+            venueBoardPosts: venue === 'bill-graham' && current.board.venue !== venue && !current.board.venueBoardPosts?.length
+                ? [...defaultVenueBoardPosts] : current.board.venueBoardPosts
+        };
+        $('venue-tab').hidden = !venue;
+        const paintKey = current.id + ':' + JSON.stringify(displayBoard);
+        if (paintKey === lastBoardPaint) { renderAll(); return; }
+        lastBoardPaint = paintKey;
+        applying = true;
+        try {
+            const b = readBoard(displayBoard);
+            teams = b.teams; locations = b.locations; handoffLog = []; savedNotes = b.notes;
+            selectedVenue = b.venue; venueBoardPosts = b.venueBoardPosts; pitSide = b.pitSide; additionalVenueLocations = b.additionalVenueLocations;
+            const note = $('shift-notes');
+            if (note && note.value !== b.notes && !boardTimer) note.value = b.notes;
+            if (!teams.some(t => t.id === selectedVenueTeam)) selectedVenueTeam = null;
+            if (!venue && activeView === 'venue') original.setView('dispatch');
+            refresh();
+        } finally { applying = false; }
+        renderAll();
+    }
+    function renderEvents() {
+        if (current) { const meta = eventList.find(e => e.id === current.id); if (meta) Object.assign(meta, { name: current.name, date: current.date, venueName: current.venueName, status: current.status, revision: current.revision }); }
+        const year = $('event-year').value || 'all';
+        const years = [...new Set(eventList.map(e => e.date.slice(0, 4)))].sort().reverse();
+        $('event-year').innerHTML = '<option value="all">All years</option>' + years.map(y => `<option value="${esc(y)}">${esc(y)}</option>`).join('');
+        $('event-year').value = years.includes(year) ? year : 'all';
+        const visible = eventList.filter(e => year === 'all' || e.date.startsWith(year) || e.id === current?.id).sort((a, b) => b.date.localeCompare(a.date));
+        $('event-select').innerHTML = visible.length ? visible.map(e => `<option value="${esc(e.id)}"${current?.id === e.id ? ' selected' : ''}>${esc(e.name)}${e.status === 'closed' ? ': Closed' : ''}</option>`).join('') : '<option value="">No events available</option>';
+        $('event-caption').textContent = current ? `${current.date}: ${current.venueName || 'Venue not set'}${current.status === 'closed' ? ': Closed' : ''}` : user?.role === 'viewer' ? 'Ask a supervisor for event access.' : 'Create an event to begin.';
+        $('event-status-action').textContent = current?.status === 'closed' ? 'Reopen event' : 'Close event';
+        $('event-status-action').hidden = user?.role !== 'supervisor';
+        $('event-access-action').hidden = mode !== 'shared' || user?.role !== 'supervisor';
+        $('signout-action').hidden = mode !== 'shared';
+        $('training-example-action').hidden = mode !== 'training'; $('training-import-action').hidden = mode !== 'training';
+        banner.innerHTML = mode === 'training' ? '<strong>Training</strong>' : mode === 'shared' ? `<strong>${esc(user?.role || 'Sign in')}</strong>${current?.status === 'closed' ? '<span>Event closed</span>' : ''}` : '';
+        banner.hidden = !banner.textContent;
+        if (pendingRemote) banner.innerHTML = '<strong>Change not confirmed</strong><span>Keep this page open. Reconnect, then retry the save.</span><button type="button" id="retry-save" class="secondary-btn">Retry save</button>';
+        setBusy(busy);
+    }
+    function callBucket(c) { return C.active(c) ? 'open' : 'closed'; }
+    const rowCache = new Map(), expandedCalls = new Set(), expandedResources = new Set(), fieldDrafts = new Map(), rowErrors = new Map(), fieldTimers = new Map(), pressedResponses = new WeakMap();
+    let rowEventId = null, previousFilter = null;
+    const valueAt = (call, path) => { const keys = path.split('.'); return keys.length === 2 ? call[keys[0]]?.[keys[1]] ?? '' : call[path]; };
+    const rowCall = id => current?.calls.find(c => c.id === id);
+    const fieldKey = (id, path) => id + ':' + path;
+    const nextResponse = stage => ({ dispatched: ['onscene', 'On scene'], onscene: ['transporting', 'Transport'], transporting: ['arrived', 'Arrived'], arrived: ['release', 'Clear unit'] }[stage]);
+
+    function setChoices(select, html, value) {
+        if (document.activeElement === select) return;
+        if (select.dataset.options !== html) { select.innerHTML = html; select.dataset.options = html; }
+        select.value = value;
+    }
+    const TEAM_COLOR_SYMBOLS = { green: '🟢', red: '🔴', amber: '🟠', blue: '🔵' };
+    const teamOptionsCache = new WeakMap();
+    function colorTeam(node, teamId) {
+        if (!node) return;
+        const state = C.teamState(current, teamId); node.dataset.teamColor = state.color;
+        return state;
+    }
+    function syncTeamOptions(select, placeholder, selected = select.value || '', excluded = new Set(), showPlace = false) {
+        let cache = teamOptionsCache.get(select);
+        if (!cache) { cache = new Map(); teamOptionsCache.set(select, cache); }
+        let blank = cache.get('');
+        if (!blank) { blank = document.createElement('option'); blank.setAttribute('value', ''); select.append(blank); cache.set('', blank); }
+        blank.textContent = placeholder;
+        for (const team of current.board.teams.filter(t => !excluded.has(t.id))) {
+            let option = cache.get(team.id);
+            if (!option) { option = document.createElement('option'); option.setAttribute('value', team.id); select.append(option); cache.set(team.id, option); }
+            const state = C.teamState(current, team.id);
+            const count = state.responseCount + state.resourceCount;
+            option.textContent = showPlace ? `${TEAM_COLOR_SYMBOLS[state.color]} ${team.name}: ${currentTeamLocation(team.id)}` : `${TEAM_COLOR_SYMBOLS[state.color]} ${team.name}: ${state.label}${count ? `: ${count} active` : ''}`;
+            option.dataset.teamColor = state.color; option.disabled = false;
+            option.style.color = `var(--${{green:'success-text',red:'danger-text',amber:'warning-text',blue:'medical-text'}[state.color]})`;
+        }
+        for (const [id, option] of cache) if (id && (excluded.has(id) || !current.board.teams.some(t => t.id === id))) { option.remove(); cache.delete(id); }
+        select.value = cache.has(selected) ? selected : '';
+    }
+    function currentTeamLocation(teamOrId) {
+        const id = typeof teamOrId === 'string' ? teamOrId : teamOrId?.id;
+        const team = teams.find(t => t.id === id) || current?.board.teams.find(t => t.id === id);
+        return team ? (selectedVenue === 'bill-graham' ? venuePostForTeam(team)?.name : '') || teamLocationName(team) : 'Unassigned';
+    }
+    function isClinicDestination(value) {
+        return /^(?:main\s*medical|main\s*clinic|clinic)(?:\s*[:(].*)?$/i.test(String(value || '').trim());
+    }
+    function arrivalDestination(call, explicitClinic = false) {
+        return explicitClinic ? 'Main Medical' : String(C.effectiveDestination(call) || 'Main Medical').trim();
+    }
+    function inClinicCare(call) {
+        if (!C.active(call) || call.stage === 'pending' || C.assigned(call).length) return false;
+        const last = [...call.assignments].filter(a => a.releasedAt !== null).sort((a, b) => b.releasedAt - a.releasedAt)[0];
+        return !!last && last.stage === 'arrived' && isClinicDestination(last.destination || arrivalDestination(call));
+    }
+    function unitForRow(call) { return C.assigned(call)[0] || null; }
+    function elapsedResponse(start, now = Date.now()) {
+        const seconds = Math.max(0, Math.floor((now - start) / 1000));
+        const pad = value => String(value).padStart(2, '0');
+        return seconds >= 3600 ? `${Math.floor(seconds / 3600)}:${pad(Math.floor(seconds / 60) % 60)}:${pad(seconds % 60)}` : `${pad(Math.floor(seconds / 60))}:${pad(seconds % 60)}`;
+    }
+    function renderResponseTimers(now = Date.now()) {
+        if (!current) return;
+        for (const [id, refs] of rowCache) {
+            const call = rowCall(id); if (!call || refs.row.hidden) continue;
+            const first = unitForRow(call), since = first?.stageSince || first?.assignedAt || (call.stage === 'pending' ? call.createdAt : null);
+            refs.elapsed.hidden = !since || !C.active(call); refs.separator.hidden = refs.elapsed.hidden;
+            if (since && C.active(call)) refs.elapsed.textContent = elapsedResponse(since, now);
+            refs.elapsed.dataset.teamId = first?.teamId || '';
+            refs.elapsed.title = first ? `Elapsed in this response stage for first assigned team ${first.name}` : 'Waiting since this call was created';
+        }
+    }
+    function createCallRow(call) {
+        const row = document.createElement('tr'); row.className = 'dispatch-call-row'; row.dataset.callId = call.id;
+        row.innerHTML = `<th scope="row" class="row-call-id"><span class="call-number"></span><span class="row-save"></span></th><td class="row-reporter-cell"><select data-call-field="reporter"></select></td>
+            <td><textarea class="row-location long-text" data-call-field="location" rows="1" maxlength="120"></textarea></td>
+            <td class="row-unit-cell"><select class="row-unit" data-unit-select></select><div class="row-team-identifiers"></div></td>
+            <td class="response-cell"><div class="response-inline"><div class="response-status"><span class="row-stage"></span><span class="response-separator"> </span><span class="row-elapsed" role="timer" aria-live="off"></span></div><button type="button" class="response-button" data-row-response></button></div></td>
+            <td><input class="row-age" data-call-field="patient.age" inputmode="decimal" maxlength="5"></td>
+            <td><select class="row-sex" data-call-field="patient.sex"><option value="Unknown">U</option><option value="Female">F</option><option value="Male">M</option><option value="Intersex">X</option></select></td>
+            <td><textarea class="row-complaint long-text" data-call-field="patient.chiefComplaint" rows="1" maxlength="500"></textarea></td>
+            <td><select data-call-field="nature"></select></td>
+            <td><select data-outcome-select aria-label="Outcome / resolution"></select><div class="custom-outcome" hidden><textarea class="long-text" data-call-field="resolution" rows="1" maxlength="200" aria-label="Other outcome / resolution"></textarea></div></td>
+            <td><div class="call-row-actions"><button type="button" class="row-ems-button" data-row-ems>911</button><span class="ems-activation-status" role="status" aria-label="911 activated" hidden>911 ✓</span><button type="button" class="row-resource-button" data-row-resources aria-expanded="false">Resources</button><button type="button" class="row-more-button" data-row-more aria-expanded="false">More</button><button type="button" class="row-close-button" data-row-close>Close</button></div></td>`;
+        const alert = document.createElement('tr'); alert.className = 'call-row-alert'; alert.dataset.callId = call.id; alert.hidden = true; alert.innerHTML = '<td colspan="11" role="alert"></td>';
+        const extra = document.createElement('tr'); extra.className = 'call-extra-row'; extra.dataset.callId = call.id; extra.hidden = true;
+        extra.innerHTML = '<td colspan="11"><div class="more-ems-details" hidden></div><div class="call-extra-tools"><button type="button" class="text-btn" data-row-tool="history">Activity history</button><button type="button" class="text-btn" data-row-tool="correct">Correct response status</button><button type="button" class="text-btn" data-row-tool="print">Print call record</button><button type="button" class="text-btn danger-text" data-row-tool="cancel">Cancel call</button><button type="button" class="text-btn" data-row-tool="reopen">Reopen call</button></div></td>';
+        const resourcePanel = document.createElement('tr'); resourcePanel.className = 'call-resource-row'; resourcePanel.dataset.callId = call.id; resourcePanel.hidden = true;
+        resourcePanel.innerHTML = `<td colspan="11"><form class="resource-task-form" aria-label="Resource assignment"><div class="resource-choice"><select name="resource" data-resource-needed required aria-label="Select resource"><option value="">Select resource</option>${options(['Additional unit', ...C.RESOURCES], '')}<option value="__other__">Other</option></select><label class="other-resource-field" hidden><span class="sr-only">Other resource</span><textarea class="long-text" name="otherResource" data-other-resource maxlength="100" rows="1"></textarea></label></div><select name="teamId" data-resource-team required aria-label="Select unit"></select><button type="submit" class="primary-btn" data-resource-add>Assign unit</button></form><p class="resource-legacy" hidden></p><ul class="resource-task-list"></ul><details class="row-unit-management"><summary>Response units</summary><div class="unit-response-list"></div></details></td>`;
+        const fields = new Map([...row.querySelectorAll('[data-call-field]')].map(n => [n.dataset.callField, n]));
+        const refs = { row, extra, resourcePanel, alert, fields, unit: row.querySelector('[data-unit-select]'), response: row.querySelector('[data-row-response]'), number: row.querySelector('.call-number'), stage: row.querySelector('.row-stage'), status: row.querySelector('.response-status'), elapsed: row.querySelector('.row-elapsed'), separator: row.querySelector('.response-separator'), save: row.querySelector('.row-save'), ems: row.querySelector('[data-row-ems]'), emsStatus: row.querySelector('.ems-activation-status'), outcomeSelect: row.querySelector('[data-outcome-select]'), resources: row.querySelector('[data-row-resources]'), more: row.querySelector('[data-row-more]'), close: row.querySelector('[data-row-close]'), teamLabels: new Map(), unitRows: new Map(), taskRows: new Map() };
+        for (const [path, input] of fields) registerCallField(input, call.id, path);
+        rowCache.set(call.id, refs); $('call-list').append(row, alert, resourcePanel, extra); return refs;
+    }
+    function registerCallField(input, callId, path) { input.dataset.callId = callId; input.id = `call-${callId}-${path.replaceAll('.', '-')}`; }
+    function updateAssignedTeamLabels(call, refs) {
+        const primary = call.assignments[0], entries = new Map();
+        if (primary) entries.set(primary.teamId, { name: primary.name, primary: true, cleared: primary.releasedAt !== null });
+        for (const a of C.assigned(call)) if (!entries.has(a.teamId)) entries.set(a.teamId, { name: a.name, primary: false });
+        const tasks = C.active(call) ? C.activeTasks(call) : call.resourceTasks || [];
+        for (const task of tasks) if (!entries.has(task.teamId)) entries.set(task.teamId, { name: task.name, primary: false });
+        const container = refs.row.querySelector('.row-team-identifiers');
+        for (const [id, entry] of entries) {
+            let tag = refs.teamLabels.get(id);
+            if (!tag) { tag = document.createElement('span'); refs.teamLabels.set(id, tag); }
+            tag.className = 'assigned-team-identifier ' + (entry.primary ? 'primary-team-identifier' : 'support-team-identifier');
+            tag.textContent = entry.name + (entry.primary ? '' : ' (Support)');
+            const state = colorTeam(tag, id); tag.title = `${entry.name}: ${state.label}${entry.cleared ? ' (Cleared from this call)' : ''}: ${currentTeamLocation(id)}`;
+            container.append(tag);
+        }
+        for (const [id, tag] of refs.teamLabels) if (!entries.has(id)) { tag.remove(); refs.teamLabels.delete(id); }
+        const responders = C.assigned(call), management = refs.resourcePanel.querySelector('.row-unit-management'); management.hidden = responders.length < 2;
+        for (const a of responders) {
+            let item = refs.unitRows.get(a.teamId);
+            if (!item) { item = document.createElement('div'); item.className = 'unit-response-item'; item.innerHTML = '<strong></strong><span></span><button type="button" class="secondary-btn" data-unit-response></button>'; refs.resourcePanel.querySelector('.unit-response-list').append(item); refs.unitRows.set(a.teamId, item); }
+            colorTeam(item, a.teamId); item.querySelector('strong').textContent = a.name; item.querySelector('span').textContent = C.STAGES[a.stage];
+            const next = nextResponse(a.stage), button = item.querySelector('[data-unit-response]');
+            button.hidden = !next; button.textContent = next?.[1] || ''; button.dataset.nextStage = next?.[0] || ''; button.dataset.teamId = a.teamId; button.disabled = readonly();
+        }
+        for (const [id, item] of refs.unitRows) if (!responders.some(a => a.teamId === id)) { item.remove(); refs.unitRows.delete(id); }
+    }
+    function updateOutcome(call, refs) {
+        const custom = refs.outcomeSelect.dataset.custom === 'true' || !!call.resolution && !OUTCOMES.includes(call.resolution);
+        setChoices(refs.outcomeSelect, '<option value="">Select outcome</option>' + options(OUTCOMES, call.resolution) + '<option value="__other__">Other</option>', custom ? '__other__' : call.resolution || '');
+        refs.row.querySelector('.custom-outcome').hidden = !custom;
+        refs.outcomeSelect.disabled = readonly(); refs.outcomeSelect.title = call.resolution;
+        refs.outcomeSelect.setAttribute('aria-label', `Outcome / resolution for call ${call.number}`);
+    }
+    function supportingExclusions(call) { return new Set([call.assignments[0]?.teamId, ...C.assigned(call).map(a => a.teamId)]); }
+    function updateResourcePanel(call, refs) {
+        const panel = refs.resourcePanel, select = panel.querySelector('[data-resource-team]');
+        const excluded = supportingExclusions(call), eligible = current.board.teams.filter(t => !excluded.has(t.id));
+        syncTeamOptions(select, eligible.length ? 'Select unit' : 'No supporting units', select.value, excluded, true); colorTeam(select, select.value);
+        select.disabled = readonly() || !C.active(call) || !eligible.length;
+        panel.querySelector('[data-resource-needed]').disabled = readonly() || !C.active(call);
+        panel.querySelector('[data-other-resource]').disabled = readonly() || !C.active(call);
+        panel.querySelector('[data-resource-add]').disabled = readonly() || !C.active(call) || !eligible.length;
+        const legacy = panel.querySelector('.resource-legacy'); legacy.hidden = !call.resources?.length; legacy.textContent = call.resources?.length ? 'Unassigned: ' + call.resources.join(', ') : '';
+        for (const task of call.resourceTasks || []) {
+            let item = refs.taskRows.get(task.id);
+            if (!item) { item = document.createElement('li'); item.className = 'resource-task'; item.innerHTML = '<span class="resource-task-needed"></span><strong class="resource-task-team"></strong><span class="resource-task-state"></span><button type="button" class="secondary-btn" data-task-complete>Complete task</button>'; panel.querySelector('.resource-task-list').append(item); refs.taskRows.set(task.id, item); }
+            const team = item.querySelector('.resource-task-team'); team.textContent = task.name; colorTeam(team, task.teamId); colorTeam(item, task.teamId);
+            item.querySelector('.resource-task-needed').textContent = task.resource;
+            item.querySelector('.resource-task-state').textContent = task.completedAt ? 'Completed' : '';
+            item.dataset.completed = String(task.completedAt !== null);
+            const button = item.querySelector('[data-task-complete]'); button.dataset.taskId = task.id; button.hidden = task.completedAt !== null; button.disabled = readonly() || !C.active(call);
+        }
+    }
+    function updateCallRow(call, refs) {
+        const canEdit = !readonly(), live = C.active(call), first = unitForRow(call), clinic = inClinicCare(call);
+        refs.row.dataset.stage = clinic ? 'cliniccare' : live ? first?.stage || call.stage : call.stage;
+        refs.row.classList.toggle('is-selected', call.id === selectedCallId);
+        refs.row.dataset.expanded = String(expandedCalls.has(call.id) || expandedResources.has(call.id));
+        refs.extra.setAttribute('aria-label', `More for call ${call.number}`); refs.resourcePanel.setAttribute('aria-label', `Resources for call ${call.number}`);
+        refs.number.textContent = queue.some(e => e.operation.type === 'call.create' && e.operation.callId === call.id) ? 'New' : '#' + call.number;
+        refs.number.setAttribute('aria-label', `Call ${call.number}`);
+        refs.save.textContent = queue.some(e => e.operation.callId === call.id) ? '…' : ''; refs.save.setAttribute('aria-label', refs.save.textContent ? 'Saving' : '');
+        const emsBox = refs.extra.querySelector('.more-ems-details');
+        emsBox.hidden = !call.timestamps.emsRequested;
+        if (call.timestamps.emsRequested && !refs.fields.has('ems.destination')) {
+            emsBox.innerHTML = '<div class="ems-inline-fields" aria-label="EMS details"><label><span>Transport destination</span><textarea class="long-text" data-call-field="ems.destination" maxlength="100" rows="1"></textarea></label><label><span>EMS agency</span><input data-call-field="ems.agency" maxlength="100"></label><label><span>Responding apparatus/unit</span><input data-call-field="ems.unitIdentifier" maxlength="100"></label></div>';
+            for (const input of emsBox.querySelectorAll('[data-call-field]')) { registerCallField(input, call.id, input.dataset.callField); refs.fields.set(input.dataset.callField, input); }
+        }
+        const fieldLabels = { 'patient.chiefComplaint': 'CC / Notes', reporter: 'Reporting party', resolution: 'Outcome / resolution', 'ems.destination': 'Transport destination', 'ems.agency': 'EMS agency', 'ems.unitIdentifier': 'Responding apparatus/unit' };
+        for (const [path, input] of refs.fields) {
+            const draft = fieldDrafts.get(fieldKey(call.id, path));
+            input.setAttribute('aria-label', `${fieldLabels[path] || path.replace('patient.', '')} for call ${call.number}`);
+            if (path === 'reporter') setChoices(input, options(C.REPORTERS, call.reporter), call.reporter);
+            if (path === 'nature') setChoices(input, options(C.NATURES, call.nature), call.nature);
+            if (document.activeElement !== input && !draft?.dirty && !draft?.error) input.value = valueAt(call, path) ?? '';
+            input.disabled = !canEdit; input.title = path === 'patient.sex' ? call.patient.sex : String(valueAt(call, path) ?? '');
+        }
+        syncTeamOptions(refs.unit, 'Dispatch', '');
+        refs.unit.hidden = call.assignments.length > 0;
+        refs.unit.disabled = !canEdit || !live || call.assignments.length > 0; refs.unit.setAttribute('aria-label', `Dispatch a team to call ${call.number}`);
+        colorTeam(refs.unit, first?.teamId);
+        updateAssignedTeamLabels(call, refs); updateOutcome(call, refs);
+        const next = first ? nextResponse(first.stage) : null;
+        refs.stage.textContent = clinic ? 'In clinic care' : live && !first ? call.stage === 'pending' ? 'Pending' : 'Unassigned' : first?.stage === 'arrived' && live ? isClinicDestination(first.destination || arrivalDestination(call)) ? 'At clinic' : 'Arrived' : C.STAGES[live ? first?.stage || call.stage : call.stage];
+        refs.stage.title = clinic ? 'Patient remains at Main Medical under clinic staff care' : first?.stage === 'arrived' ? 'Arrived at ' + (first.destination || C.effectiveDestination(call)) : refs.stage.textContent;
+        colorTeam(refs.status, first?.teamId); if (clinic) refs.status.dataset.teamColor = 'blue';
+        refs.response.hidden = !live || !next; refs.response.textContent = next?.[1] || ''; refs.response.dataset.nextStage = next?.[0] || ''; refs.response.dataset.teamId = first?.teamId || ''; refs.response.disabled = !canEdit;
+        colorTeam(refs.response, first?.teamId);
+        refs.ems.hidden = !!call.timestamps.emsRequested; refs.ems.disabled = !canEdit || !live; refs.ems.setAttribute('aria-label', `Record 911 or SF Fire activation for call ${call.number}`);
+        refs.emsStatus.hidden = !call.timestamps.emsRequested; refs.emsStatus.title = '911 or SF Fire dispatch contacted';
+        const taskCount = C.activeTasks(call).length;
+        refs.resources.textContent = 'Resources'; refs.resources.title = `${taskCount} active supporting tasks`; refs.resources.setAttribute('aria-label', `Resources for call ${call.number} (${taskCount} active)`); refs.resources.dataset.requested = String(!!taskCount); refs.resources.setAttribute('aria-expanded', String(expandedResources.has(call.id)));
+        refs.more.setAttribute('aria-expanded', String(expandedCalls.has(call.id)));
+        refs.close.textContent = live ? 'Close' : 'Reopen'; refs.close.disabled = !canEdit; refs.close.setAttribute('aria-label', `${live ? 'Close' : 'Reopen'} call ${call.number}`);
+        refs.alert.hidden = !rowErrors.has(call.id); refs.alert.querySelector('td').textContent = rowErrors.get(call.id) || '';
+        refs.extra.hidden = !expandedCalls.has(call.id) || refs.row.hidden; refs.resourcePanel.hidden = !expandedResources.has(call.id) || refs.row.hidden;
+        updateResourcePanel(call, refs);
+        for (const button of refs.extra.querySelectorAll('[data-row-tool]')) {
+            const tool = button.dataset.rowTool;
+            button.hidden = tool === 'reopen' ? live : ['correct', 'cancel'].includes(tool) ? !live : false;
+            button.disabled = ['history', 'print'].includes(tool) ? false : !canEdit;
+        }
+    }
+
+    function renderCalls() {
+        if (rowEventId !== current?.id) { rowEventId = current?.id; $('call-list').innerHTML = ''; rowCache.clear(); expandedCalls.clear(); expandedResources.clear(); fieldDrafts.clear(); rowErrors.clear(); previousFilter = null; }
+        if (['active', 'pending'].includes(callFilter)) callFilter = 'open';
+        const calls = current?.calls || [], open = calls.filter(C.active);
+        $('pending-count').textContent = open.filter(c => c.stage === 'pending').length;
+        $('active-count').textContent = open.filter(c => c.stage !== 'pending').length;
+        $('closed-count').textContent = calls.length - open.length;
+        $('open-call-count').textContent = open.length;
+        for (const button of dock.querySelectorAll('[data-call-filter]')) button.setAttribute('aria-pressed', String(button.dataset.callFilter === callFilter));
+        const resources = open.filter(c => C.activeTasks(c).length);
+        $('resource-summary').hidden = !resources.length;
+        $('resource-summary').textContent = resources.length ? 'Resources requested: ' + resources.map(c => `#${c.number} ${C.activeTasks(c).map(t => t.name + ': ' + t.resource).join(', ')}`).join(': ') : '';
+        const needle = query.trim().toLowerCase(); let visibleCount = 0;
+        for (const call of calls.slice().sort((a, b) => callFilter === 'closed' ? b.number - a.number : a.number - b.number)) {
+            const visible = (showClinicPatients || !inClinicCare(call)) && (callFilter === 'all' || callBucket(call) === callFilter) && (!needle || `${call.number} ${call.location} ${call.patient.chiefComplaint} ${call.assignments.map(a => a.name).join(' ')}`.toLowerCase().includes(needle));
+            let refs = rowCache.get(call.id); if (!visible && !refs) continue;
+            refs ||= createCallRow(call); refs.row.hidden = !visible;
+            updateCallRow(call, refs); refs.extra.hidden = !visible || !expandedCalls.has(call.id); refs.resourcePanel.hidden = !visible || !expandedResources.has(call.id); refs.alert.hidden = !visible || !rowErrors.has(call.id);
+            if (visible) { visibleCount++; if (previousFilter !== callFilter) $('call-list').append(refs.row, refs.alert, refs.resourcePanel, refs.extra); }
+        }
+        for (const [id, refs] of rowCache) if (!calls.some(c => c.id === id)) { refs.row.remove(); refs.extra.remove(); refs.resourcePanel.remove(); refs.alert.remove(); rowCache.delete(id); }
+        previousFilter = callFilter;
+        let empty = $('call-list').querySelector('.empty-call-table');
+        if (!empty) { empty = document.createElement('tr'); empty.className = 'empty-call-table'; empty.innerHTML = '<td colspan="11"></td>'; $('call-list').append(empty); }
+        empty.hidden = !!visibleCount;
+        empty.querySelector('td').textContent = needle ? 'No matching calls.' : callFilter === 'closed' ? 'No closed calls.' : !showClinicPatients && open.some(inClinicCare) ? 'No visible open calls.' : 'No open calls.';
+        renderResponseTimers();
+        $('call-post-suggestions').innerHTML = (selectedVenue === 'bill-graham' ? venuePosts : []).map(p => `<option value="${esc(p.name)}"></option>`).join('');
+    }
+    function showRowError(id, message) { if (id) rowErrors.set(id, message); notify(message, true); renderCalls(); }
+    function beginField(input) {
+        const call = rowCall(input.dataset.callId); if (!call) return;
+        const key = fieldKey(call.id, input.dataset.callField);
+        if (!fieldDrafts.has(key)) fieldDrafts.set(key, { expected: C.clone(valueAt(call, input.dataset.callField) ?? ''), dirty: false });
+    }
+    function commitField(input) {
+        const call = rowCall(input.dataset.callId); if (!call || readonly()) return Promise.resolve(false);
+        const path = input.dataset.callField, key = fieldKey(call.id, path), draft = fieldDrafts.get(key) || { expected: valueAt(call, path), dirty: true };
+        clearTimeout(fieldTimers.get(key)); fieldTimers.delete(key);
+        const value = path === 'patient.age' ? input.value.trim() === '' ? '' : Number(input.value) : input.value.trim();
+        if (JSON.stringify(value) === JSON.stringify(draft.expected)) { fieldDrafts.delete(key); return Promise.resolve(true); }
+        const fields = [{ path, expected: draft.expected, value }];
+        const expectedBefore = draft.expected;
+        draft.dirty = false; draft.expected = value; fieldDrafts.set(key, draft);
+        const promise = execute({ type: 'call.patch', callId: call.id, data: { fields } });
+        return promise.then(ok => { if (!ok) { draft.error = true; draft.dirty = true; draft.expected = expectedBefore; } else if (!draft.dirty) fieldDrafts.delete(key); return ok; });
+    }
+    function focusCallRow(id, path = 'location') {
+        const call = rowCall(id); if (!call) return;
+        selectedCallId = id; callFilter = callBucket(call); query = ''; $('call-search').value = ''; renderCalls();
+        const refs = rowCache.get(id); refs.row.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+        const target = refs.fields.get(path) || refs.more; target.focus({ preventScroll: true });
+    }
+
+    function renderAudit() {
+        if (dialog.open && dialog.dataset.view === 'call-history') renderHistoryPopup(dialog.dataset.callId);
+    }
+    function decorateUnits() {
+        if (!current) return;
+        document.querySelectorAll('.unit-call-label').forEach(n => n.remove());
+        for (const team of current.board.teams) {
+            const state = C.teamState(current, team), work = C.workForTeam(current, team.id);
+            const nodes = [$(team.id), document.querySelector(`[data-team-id="${CSS.escape(team.id)}"]`), document.querySelector(`[data-move-team="${CSS.escape(team.id)}"]`), $(`status-${team.id}`)];
+            for (const node of nodes) colorTeam(node, team.id);
+            if ($(`status-${team.id}`)) $(`status-${team.id}`).value = team.status;
+            const calls = [...new Map(work.map(w => [w.call.id, w.call])).values()];
+            const badge = $(team.id);
+            if (badge && calls.length) { const tag = document.createElement('span'); tag.className = 'unit-call-label'; tag.textContent = calls.map(c => '#' + c.number).join(': '); badge.append(tag); colorTeam(tag, team.id); }
+            const heading = document.querySelector(`[data-team-id="${CSS.escape(team.id)}"] th`);
+            if (heading) for (const call of calls) { const tag = document.createElement('button'); tag.type = 'button'; tag.className = 'unit-call-label text-btn'; tag.dataset.openCall = call.id; tag.textContent = '#' + call.number; colorTeam(tag, team.id); heading.append(tag); }
+            const side = document.querySelector(`[data-move-team="${CSS.escape(team.id)}"] .venue-unit-state`); if (side) side.textContent = state.label;
+            const post = document.querySelector(`[data-move-team="${CSS.escape(team.id)}"] .venue-unit-post`); if (post) post.textContent = currentTeamLocation(team.id);
+            if (badge) badge.title = `${team.name}: ${state.label}: ${currentTeamLocation(team.id)}`;
+        }
+        const available = teams.filter(t => C.teamState(current, t.id).color === 'green' && !['offduty', 'break'].includes(t.status) && !isFixedPost(t) && !isOnMealBreak(t)).length;
+        document.querySelectorAll('[data-level-value]').forEach(n => { n.textContent = available; });
+        document.querySelectorAll('.level-meter').forEach(n => { n.dataset.empty = String(available === 0); });
+        const selected = selectedVenueTeam && current.board.teams.find(t => t.id === selectedVenueTeam);
+        if (selected) { $('venue-selected-post').textContent = currentTeamLocation(selected.id); colorTeam($('venue-selected-name'), selected.id); colorTeam($('venue-selected-status'), selected.id); colorTeam($('venue-inspector'), selected.id); $('venue-selected-status').value = selected.status; }
+        const picker = $('venue-team-picker'); colorTeam(picker, selected?.id);
+        for (const [id, refs] of rowCache) {
+            const call = rowCall(id); if (!call) continue;
+            const select = refs.resourcePanel.querySelector('[data-resource-team]');
+            syncTeamOptions(select, 'Select unit', select.value, supportingExclusions(call), true);
+        }
+        for (const option of picker.querySelectorAll('option')) {
+            const team = current.board.teams.find(t => t.id === option.value); if (!team) continue;
+            const state = colorTeam(option, team.id); option.textContent = `${TEAM_COLOR_SYMBOLS[state.color]} ${team.name}: ${state.label}`;
+            option.style.color = `var(--${{ green: 'success-text', red: 'danger-text', amber: 'warning-text', blue: 'medical-text' }[state.color]})`;
+        }
+    }
+    function decorateMap() {
+        if (!current) return;
+        $('venue-canvas').querySelectorAll('.call-map-pin').forEach(n => n.remove());
+        for (const marker of document.querySelectorAll('[data-map-team]')) colorTeam(marker, marker.dataset.mapTeam);
+    }
+
+    function renderAll() {
+        renderEvents(); renderCalls(); renderAudit(); decorateUnits(); decorateMap();
+        if (dialog.open && dialog.dataset.view === 'call') renderCallDetail();
+    }
+    function openDialog(title, body, view, wide = false) {
+        dialog.dataset.view = view; dialog.classList.toggle('wide-dialog', wide);
+        dialog.innerHTML = `<div class="dialog-heading"><h2 id="dialog-title">${esc(title)}</h2>${view === 'login' ? '' : '<button type="button" class="dialog-close" data-close-dialog aria-label="Close dialog">×</button>'}</div>${body}<p id="dialog-error" class="dialog-error" role="alert" hidden></p>`;
+        if (!dialog.open) dialog.showModal();
+        dialog.scrollTop = 0;
+        dialog.querySelector('input:not([type="hidden"]),select,textarea,button')?.focus({ preventScroll: true });
+    }
+    function dialogError(message) { if ($('dialog-error')) { $('dialog-error').textContent = message; $('dialog-error').hidden = false; } else notify(message, true); }
+    function options(values, selected) { return values.map(v => `<option value="${esc(v)}"${v === selected ? ' selected' : ''}>${esc(v)}</option>`).join(''); }
+
+    function openCallForm(call = null, teamId = '') {
+        if (call) { expandedCalls.add(call.id); focusCallRow(call.id, 'patient.chiefComplaint'); return Promise.resolve(true); }
+        if (readonly()) return Promise.resolve(false);
+        const id = uid(); const promise = execute({ type: 'call.create', callId: id, data: teamId ? { teamId } : {} });
+        focusCallRow(id); return promise;
+    }
+    function openCall(id) { focusCallRow(id); }
+    function renderCallDetail() { renderCalls(); }
+    function showExtra(id) { selectedCallId = id; expandedCalls.has(id) ? expandedCalls.delete(id) : expandedCalls.add(id); renderCalls(); }
+    async function loadRowHistory(id) {
+        if (!rowCall(id)) return;
+        const eventId = current.id; let entries = audit.filter(a => a.callId === id);
+        if (mode === 'shared') {
+            try { entries = (await api(`events/${encodeURIComponent(eventId)}/calls/${encodeURIComponent(id)}/audit`)).audit; }
+            catch (error) { return showRowError(id, error.message); }
+        }
+        if (current?.id !== eventId || !rowCall(id)) return;
+        callHistory.set(eventId + ':' + id, entries);
+        openDialog(`Call #${rowCall(id).number} activity history`, '<ol class="call-history-popup"></ol>', 'call-history', true);
+        dialog.dataset.callId = id; renderHistoryPopup(id);
+    }
+    function renderHistoryPopup(id) {
+        const list = dialog.querySelector('.call-history-popup'); if (!list || !current) return;
+        const entries = [...new Map([...(callHistory.get(current.id + ':' + id) || []), ...audit.filter(a => a.callId === id)].map(a => [a.id || `${a.at}:${a.type}:${a.revision}`, a])).values()].sort((a, b) => b.at - a.at);
+        list.innerHTML = entries.map(a => `<li><time datetime="${new Date(a.at).toISOString()}" title="${new Date(a.at).toISOString()}">${esc(dateFormat.format(a.at))} ${when(a.at)} Pacific</time> ${esc(String(a.message).replace(/\s*[·|]\s*/g, ': '))} <span>(${esc(a.actor)})</span></li>`).join('') || '<li>No activity.</li>';
+    }
+
+    function openAction(type, stage, teamId = '') {
+        const c = current.calls.find(x => x.id === selectedCallId); if (!c) return;
+        let title, fields;
+        if (type === 'progress') return void execute({ type: 'call.progress', callId: c.id, data: { stage, teamId } });
+        if (type === 'correct') {
+            const selectedStage = C.assigned(c).find(a => a.teamId === teamId)?.stage || c.stage;
+            title = 'Correct response status'; fields = `<label>Responding team<select name="teamId">${C.assigned(c).map(a => `<option value="${esc(a.teamId)}"${a.teamId === teamId ? ' selected' : ''}>${esc(a.name)}: ${C.STAGES[a.stage]}</option>`).join('')}</select></label><label>Correct stage<select name="stage">${['dispatched', 'onscene', 'transporting', 'arrived'].map(s => `<option value="${s}"${selectedStage === s ? ' selected' : ''}>${C.STAGES[s]}</option>`).join('')}</select></label><label>Reason<textarea class="long-text" name="reason" required maxlength="200" rows="1"></textarea></label>`;
+        } else if (type === 'reopen') {
+            title = 'Reopen call'; fields = '<label>Reason<textarea class="long-text" name="reason" required maxlength="200" rows="1"></textarea></label>';
+        } else {
+            title = type === 'cancel' ? 'Cancel call' : 'Close call';
+            fields = `<label>${type === 'cancel' ? 'Cancellation reason' : 'Resolution'}<select name="resolution" required data-cancellation-reason><option value="">Select reason</option>${options(type === 'cancel' ? CANCELLATION_REASONS : OUTCOMES, '')}<option value="__other__">Other</option></select></label><label class="other-cancellation-field" hidden>Other reason<textarea class="long-text" name="customReason" data-other-cancellation maxlength="200" rows="1"></textarea></label>`;
+        }
+        openDialog(title, `<form id="call-action-form" data-action="${type}" data-stage="${esc(stage || '')}" data-team-id="${esc(type === 'correct' ? '' : teamId)}"><fieldset class="stack-form">${fields}<div class="dialog-actions"><button type="button" class="secondary-btn" data-back-call>Back</button><button type="submit" class="${type === 'cancel' ? 'danger-btn' : 'primary-btn'}"${type === 'cancel' ? ' data-destructive' : ''}>${esc(title)}</button></div></fieldset></form>`, 'call-action');
+    }
+    function openEventForm(edit = false) {
+        if (busy || pendingRemote || user?.role === 'viewer') return;
+        const e = edit ? current : { name: '', date: today(), venueName: 'Bill Graham Civic Auditorium' }; if (!e) return;
+        openDialog(edit ? 'Event details' : 'New event', `<form id="event-form" data-edit="${edit}"><fieldset><div class="form-grid"><label class="span-two">Event name<input name="name" required maxlength="100" value="${esc(e.name)}"></label><label>Date<input name="date" type="date" required value="${esc(e.date)}"></label><label>Venue<input name="venueName" list="event-venue-options" maxlength="100" value="${esc(e.venueName)}"><datalist id="event-venue-options"><option value="Bill Graham Civic Auditorium"></option></datalist></label>${[['callTime', 'Call time'], ['showTime', 'Show time'], ['showEndTime', 'Show end'], ['medicalEndTime', 'Medical end']].map(([key, label]) => `<label>${label}<input name="${key}" type="time" value="${esc(e[key] || '')}"></label>`).join('')}</div><div class="dialog-actions"><button type="button" class="secondary-btn" data-close-dialog>Cancel</button><button type="submit" class="primary-btn">${edit ? 'Save event details' : 'Create event'}</button></div></fieldset></form>`, 'event');
+    }
+    function blankBoard(venueName = '') {
+        const venue = eventVenue(venueName);
+        return { teams: [], locations: [], notes: '', handoffLog: [], venue, venueBoardPosts: venue ? [...defaultVenueBoardPosts] : [], pitSide: 'stage-left', additionalVenueLocations: [] };
+    }
+    async function switchEvent(id) {
+        if (busy || pendingRemote || !id) return;
+        if (boardTimer) await flushBoard();
+        setBusy(true);
+        try {
+            if (mode === 'training') { current = C.clone(training.events.find(e => e.id === id)); audit = C.clone(training.audit[id] || []); }
+            else { const data = await api('events/' + encodeURIComponent(id)); current = C.normalizeEvent(data.event); audit = data.audit; }
+            if (mode === 'shared') acceptConfirmed({ event: current, audit });
+            lastBoardPaint = null; selectedCallId = null; undoHistory.length = 0; updateUndoControls();
+            if (dialog.open) dialog.close(); applyCurrent();
+        } catch (error) { notify(error.message, true); }
+        finally { setBusy(false); renderAll(); }
+    }
+    async function refreshEventList() {
+        if (mode === 'training') eventList = training.events;
+        else eventList = (await api('events')).events;
+        renderEvents();
+    }
+    async function completeRemote(request) {
+        try {
+            const result = await api(request.path, { method: 'POST', body: JSON.stringify(request.body) });
+            current = C.normalizeEvent(result.event); audit = result.audit; pendingRemote = null; acceptConfirmed(result);
+            if (request.operation?.type !== 'board.replace') { undoHistory.length = 0; updateUndoControls(); }
+            await refreshEventList(); applyCurrent(); return true;
+        } catch (error) {
+            if (error.status === 409 && error.data.event) {
+                current = error.data.event; audit = error.data.audit; pendingRemote = null;
+                undoHistory.length = 0; updateUndoControls(); applyCurrent();
+                notify('Your change was not applied because another dispatcher updated this event. The current records are now shown. Review them and try again.', true);
+            } else if (error.status) {
+                current = request.previous; pendingRemote = null; if (current) applyCurrent();
+                if (error.status === 401) { current = null; audit = []; openLogin('Your session expired. Sign in again.'); }
+                else { dialogError(error.message); notify(error.message, true); }
+            } else {
+                pendingRemote = request;
+                notify('The save could not be confirmed. Keep this page open and use Retry save when connected.', true);
+                renderEvents();
+            }
+            return false;
+        }
+    }
+    function actionSignature(event, operation) {
+        if (operation.type === 'call.create') return event.status;
+        const call = event.calls.find(c => c.id === operation.callId); if (!call) return null;
+        if (operation.type === 'call.patch') return JSON.stringify(operation.data.fields.map(f => [f.path, valueAt(call, f.path)]));
+        if (operation.type === 'call.assign') return JSON.stringify([C.active(call), !!C.assigned(call).find(a => a.teamId === operation.data.teamId)]);
+        if (operation.type === 'call.resource.add') return C.active(call);
+        if (operation.type === 'call.resource.complete') { const task = (call.resourceTasks || []).find(t => t.id === operation.data.taskId); return JSON.stringify([C.active(call), task?.completedAt]); }
+        if (['call.progress', 'call.correctStage', 'call.release'].includes(operation.type)) {
+            const a = C.assigned(call).find(a => a.teamId === operation.data?.teamId) || C.assigned(call)[0];
+            return JSON.stringify([C.active(call), a?.teamId, a?.assignedAt, a?.stage, a?.releasedAt]);
+        }
+        return JSON.stringify([call.stage, call.timestamps.emsRequested, call.resources]);
+    }
+    function acceptConfirmed(data) { confirmed = C.normalizeEvent(data.event); confirmedAudit = C.clone(data.audit || []); }
+    function rebuildPending() {
+        current = C.clone(confirmed); audit = C.clone(confirmedAudit);
+        for (let i = 0; i < queue.length;) {
+            const entry = queue[i];
+            try {
+                const result = C.applyOperation(current, entry.operation, { now: Math.max(entry.at, current.updatedAt + 1), actor: user.username, role: user.role, newId: entry.operation.callId || entry.newId });
+                current = result.event; audit.push({ id: entry.requestId, ...result.audit, pending: true }); i++;
+            } catch (error) {
+                queue.splice(i, 1); entry.resolve(false); rowErrors.set(entry.operation.callId, error.message); notify(error.message, true);
+            }
+        }
+        setBusy(queue.length > 0); applyCurrent();
+    }
+    async function drainQueue() {
+        if (draining || pendingRemote || mode !== 'shared') return;
+        draining = true;
+        try {
+            while (queue.length && !pendingRemote) {
+                const entry = queue[0];
+                entry.body ||= { requestId: entry.requestId, revision: confirmed.revision, operation: entry.operation };
+                try {
+                    const result = await api(`events/${encodeURIComponent(confirmed.id)}/actions`, { method: 'POST', body: JSON.stringify(entry.body) });
+                    acceptConfirmed(result); queue.shift(); entry.resolve(true); rebuildPending();
+                } catch (error) {
+                    if (error.status === 409 && error.data?.event) {
+                        const safe = entry.operation.type.startsWith('call.') && entry.operation.type !== 'call.edit' && actionSignature(error.data.event, entry.operation) === entry.signature;
+                        acceptConfirmed(error.data);
+                        if (safe && ++entry.rebases <= 3) { entry.body = null; rebuildPending(); continue; }
+                        queue.shift(); entry.resolve(false);
+                        const message = entry.operation.type === 'call.patch' ? 'This field changed on another screen. Your text is still here. Press Esc in that field to load the saved value before editing again.' : 'This call changed on another screen. Review the current row before repeating that action.';
+                        rowErrors.set(entry.operation.callId, message); notify(message, true); rebuildPending();
+                    } else if (!error.status || error.status >= 500) {
+                        pendingRemote = entry; setBusy(true); renderEvents(); renderCalls();
+                        notify('Save not confirmed. Keep this page open and retry when connected.', true); break;
+                    } else if (error.status === 401) {
+                        for (const item of queue) item.resolve(false); queue = []; pendingRemote = null; confirmed = null; current = null; audit = []; user = null;
+                        openLogin('Your session expired. Sign in again.'); break;
+                    } else {
+                        if (error.status === 403) {
+                            try { const session = await api('session'); if (session.user) user = session.user; } catch {}
+                        }
+                        queue.shift(); entry.resolve(false); rowErrors.set(entry.operation.callId, error.message); notify(error.message, true); rebuildPending();
+                    }
+                }
+            }
+        } finally { draining = false; setBusy(queue.length > 0); renderAll(); }
+    }
+    function execute(operation) {
+        if (operation.type === 'call.resource.add' && rowCall(operation.callId) && supportingExclusions(rowCall(operation.callId)).has(operation.data?.teamId)) {
+            showRowError(operation.callId, 'The dispatched unit cannot be added as a supporting resource for this call.'); return Promise.resolve(false);
+        }
+        const isArrival = ['call.progress', 'call.correctStage'].includes(operation.type) && operation.data?.stage === 'arrived';
+        const before = isArrival && rowCall(operation.callId);
+        if (!before) return executeOperation(operation);
+        // Validate before recording a destination or moving a unit.
+        try { C.applyOperation(current, operation, { now: Math.max(Date.now(), (current.updatedAt || 0) + 1), actor: user.username, role: user.role, newId: uid() }); }
+        catch { return executeOperation(operation); }
+        const clinic = isClinicDestination(arrivalDestination(before, operation.data.clinicArrival));
+        if (!clinic) return executeOperation(operation);
+        const saves = [];
+        // Calling 911 alone does not supply a different destination for our team.
+        if (before.timestamps.emsRequested && before.ems.destination !== 'Main Medical') {
+            saves.push(executeOperation({ type: 'call.patch', callId: before.id, data: { fields: [{ path: 'ems.destination', expected: before.ems.destination, value: 'Main Medical' }] } }));
+            if (rowCall(before.id)?.ems?.destination !== 'Main Medical') return Promise.all(saves).then(results => results.every(Boolean));
+        }
+        const revision = current.revision;
+        saves.push(executeOperation(operation));
+        const call = rowCall(operation.callId);
+        if (current.revision === revision || !call) return Promise.all(saves).then(results => results.every(Boolean));
+        const ids = new Set(C.assigned(call).filter(a => a.stage === 'arrived' && (!operation.data.teamId || a.teamId === operation.data.teamId)).map(a => a.teamId));
+        const board = C.clone(current.board); let changed = false;
+        for (const team of board.teams) if (ids.has(team.id) && team.zone !== 'clinic-zone') { team.zone = 'clinic-zone'; changed = true; }
+        // Enqueue placement immediately, ahead of a subsequent Clear unit action.
+        if (changed) saves.push(executeOperation({ type: 'board.replace', data: board }));
+        return Promise.all(saves).then(results => results.every(Boolean));
+    }
+    function executeOperation(operation) {
+        if (boardTimer && operation.type !== 'board.replace') void flushBoard();
+        if (readonly() && !(operation.type === 'event.reopen' && current && !pendingRemote && user?.role === 'supervisor')) { notify('This event is read-only or has an unconfirmed save.', true); return Promise.resolve(false); }
+        if (operation.type === 'call.create' && !operation.callId) operation.callId = uid();
+        if (operation.type === 'call.resource.add' && !operation.taskId) operation.taskId = uid();
+        let result;
+        const at = Math.max(Date.now(), (current.updatedAt || 0) + 1), newId = operation.callId || uid();
+        try { result = C.applyOperation(current, operation, { now: at, actor: user.username, role: user.role, newId }); }
+        catch (error) { showRowError(operation.callId, error.message); applyCurrent(); return Promise.resolve(false); }
+        rowErrors.delete(operation.callId);
+        if (!['board.replace', 'call.patch', 'call.edit', 'call.resources', 'call.ems'].includes(operation.type)) { undoHistory.length = 0; updateUndoControls(); }
+        if (mode === 'training') {
+            current = result.event; audit.push({ id: uid(), ...result.audit }); saveTraining(); applyCurrent(); return Promise.resolve(true);
+        }
+        if (!confirmed) { confirmed = C.clone(current); confirmedAudit = C.clone(audit); }
+        const signature = actionSignature(current, operation);
+        current = result.event;
+        let resolve;
+        const promise = new Promise(done => { resolve = done; });
+        const entry = { operation, signature, resolve, at, newId, requestId: uid(), rebases: 0, body: null, promise };
+        queue.push(entry); audit.push({ id: entry.requestId, ...result.audit, pending: true }); setBusy(true); applyCurrent();
+        void drainQueue(); return promise;
+    }
+    async function retryQueue() {
+        if (!pendingRemote || draining) return;
+        const request = pendingRemote; pendingRemote = null;
+        if (!queue.length && request.path) {
+            setBusy(true);
+            try { if (await completeRemote(request)) dialog.close(); }
+            finally { setBusy(false); renderAll(); }
+            return;
+        }
+        renderEvents(); await drainQueue();
+    }
+
+    async function flushBoard() {
+        if (!boardTimer) return true;
+        clearTimeout(boardTimer); boardTimer = null;
+        const b = JSON.parse(serializeBoard());
+        return execute({ type: 'board.replace', data: b });
+    }
+    saveBoard = function () {
+        if (applying || mode === 'loading' || !current) return;
+        if (readonly()) { applyCurrent(); return; }
+        if (document.activeElement === $('shift-notes')) { clearTimeout(boardTimer); boardTimer = setTimeout(flushBoard, 650); return; }
+        void execute({ type: 'board.replace', data: JSON.parse(serializeBoard()) });
+    };
+    renderBoard = function () { original.renderBoard(); decorateUnits(); renderAudit(); };
+    renderVenueMap = function () { original.renderVenueMap(); decorateMap(); };
+    renderVenueUnits = function () { original.renderVenueUnits(); decorateUnits(); };
+    renderVenueInspector = function () { original.renderVenueInspector(); decorateUnits(); };
+    $('venue-search').addEventListener('input', decorateUnits);
+    $('venue-unit-filter').addEventListener('change', decorateUnits);
+    renderTimestamps = renderAudit;
+    updateStatus = function (id, status) {
+        if (readonly()) return notify('This event is read-only or is waiting for a save.', true);
+        const c = C.linkedCall(current, id);
+        if (!c) return original.updateStatus(id, status);
+        const work = C.workForTeam(current, id);
+        if (work.length !== 1 || work[0].type !== 'response') { notify('Update the individual call response or complete its Resources task.', true); applyCurrent(); return; }
+        if (['roaming', 'availableonscene'].includes(status)) {
+            if (confirm(`Release this unit from call #${c.number}? The call will remain open.`)) void execute({ type: 'call.release', callId: c.id, data: { teamId: id, availableOnScene: status === 'availableonscene' } });
+            else applyCurrent();
+            return;
+        }
+        const stage = { dispatched: 'dispatched', onscene: 'onscene', transporting: 'transporting', atclinic: 'arrived', transportarrived: 'arrived' }[status];
+        if (!stage) { notify(`Release the unit from call #${c.number} before taking it out of service.`, true); applyCurrent(); return; }
+        selectedCallId = c.id;
+        const unitStage = C.assigned(c).find(a => a.teamId === id)?.stage || c.stage;
+        if (status === 'atclinic') {
+            const correction = unitStage !== 'transporting';
+            return execute({ type: correction ? 'call.correctStage' : 'call.progress', callId: c.id, data: { stage: 'arrived', teamId: id, clinicArrival: true, ...(correction ? { reason: 'Arrival at Main Medical recorded from unit status' } : {}) } });
+        }
+        if (C.STAGE_ORDER.indexOf(stage) <= C.STAGE_ORDER.indexOf(unitStage)) { openCall(c.id); notify('Use Correct stage to record a response-stage correction.'); }
+        else if (stage === 'transporting' || stage === 'arrived') openAction('progress', stage, id);
+        else void execute({ type: 'call.progress', callId: c.id, data: { stage, teamId: id } });
+    };
+    cycleTeamStatus = function (id, view, focus) {
+        const c = current && C.linkedCall(current, id);
+        if (c) return openCall(c.id);
+        const t = teams.find(x => x.id === id);
+        if (t && ['roaming', 'availableonscene'].includes(t.status)) return openCallForm(null, id);
+        if (t && !['onscene', 'transporting', 'atclinic'].includes(t.status)) return notify('Use the roster status menu to change this unit.');
+        return original.cycleTeamStatus(id, view, focus);
+    };
+    moveTeam = function (id, locationId) {
+        if (readonly()) return;
+        const team = teams.find(t => t.id === id); if (!team) return;
+        if (!C.workForTeam(current, id).length) return original.moveTeam(id, locationId);
+        const destination = canonicalLocation(locationId);
+        if (destination !== 'clinic-zone' && !validLocation(destination)) return;
+        rememberChange(); const before = { ...team };
+        team.zone = destination === 'clinic-zone' ? 'clinic-zone' : 'field-zone';
+        if (destination !== 'clinic-zone') team.location = destination;
+        recordTeamChange(team, before, Date.now()); refresh();
+    };
+    deleteTeam = function (id) {
+        if (readonly()) return;
+        const c = C.linkedCall(current, id); if (c) return notify(`Release the unit from call #${c.number} before removing it.`, true);
+        original.deleteTeam(id);
+    };
+    toggleMealBreak = function (id) {
+        if (readonly()) return;
+        const c = C.linkedCall(current, id); if (c) return notify(`Release the unit from call #${c.number} before starting its meal break.`, true);
+        original.toggleMealBreak(id);
+    };
+    undoChange = function () { if (!readonly()) original.undoChange(); };
+    setView = function (view, focus) {
+        return original.setView(view === 'venue' && !eventVenue(current?.venueName) ? 'dispatch' : view, focus);
+    };
+    setDispatchMode = function (active, restoreFocus) {
+        original.setDispatchMode(active, restoreFocus);
+        (active && selectedVenue === 'bill-graham' ? $('venue-content') : shell).prepend(dock);
+    };
+
+    function makeTrainingExample() {
+        const now = Date.now(), b = blankBoard('Bill Graham Civic Auditorium');
+        b.teams = [1, 2, 3].map((n, i) => ({ id: 't_training_' + n, name: 'TRAIN-' + n, status: 'roaming', zone: 'field-zone', location: ['venue-1-polk', 'venue-2-larkin', 'venue-1-grove'][i], statusSince: now, mealBreak: null }));
+        let e = C.createEvent({ name: 'Training shift', date: today(), venueName: 'Bill Graham Civic Auditorium', callTime: '18:00', showTime: '19:00', showEndTime: '23:00', medicalEndTime: '23:30' }, b, { id: uid(), now });
+        const entries = [{ id: uid(), at: now, actor: 'Training dispatcher', type: 'event.create', callId: null, message: 'Created training event' }];
+        const op = (operation, at) => { const r = C.applyOperation(e, operation, { now: at, actor: 'Training dispatcher', role: 'supervisor', newId: uid() }); e = r.event; entries.push({ id: uid(), ...r.audit }); };
+        op({ type: 'call.create', data: { reporter: 'Security', nature: 'Injury', location: '1st floor: Polk hallway', patient: { age: 24, sex: 'Unknown', chiefComplaint: 'Training example: ankle pain after a fall.' }, resources: [] } }, now + 1);
+        const first = e.calls[0].id;
+        op({ type: 'call.assign', callId: first, data: { teamId: b.teams[0].id } }, now + 2);
+        op({ type: 'call.progress', callId: first, data: { stage: 'onscene' } }, now + 3);
+        op({ type: 'call.create', data: { reporter: 'Staff (Other)', nature: 'Unknown Medical', location: '2nd floor: Larkin', patient: { age: '', sex: 'Unknown', chiefComplaint: 'Training example: guest requesting assistance.' }, resources: [] } }, now + 4);
+        op({ type: 'call.resource.add', callId: e.calls[1].id, taskId: uid(), data: { teamId: b.teams[2].id, resource: 'Wheelchair' } }, now + 5);
+        return { event: e, audit: entries };
+    }
+    function startTraining() {
+        mode = 'training'; user = { username: 'Training dispatcher', role: 'supervisor' };
+        let restored = false;
+        try { const raw = localStorage.getItem(localKey); if (raw) { training = C.validateBackup(JSON.parse(raw)); training.audit ||= {}; restored = !!training.events.length; } } catch { notify('The saved training workspace could not be restored. Your original unit-board backup is unchanged.', true); }
+        if (!restored) { const sample = makeTrainingExample(); training.events = [sample.event]; training.audit = { [sample.event.id]: sample.audit }; }
+        training.events = training.events.map(C.normalizeEvent);
+        current = C.clone(training.events.at(-1)); audit = C.clone(training.audit[current.id] || []); eventList = training.events;
+        saveTraining(); applyCurrent(); setView('venue');
+    }
+    function openLogin(message = '') {
+        setBusy(false); current = null; audit = []; callHistory.clear(); content.inert = true; $('call-list').innerHTML = ''; printSheet.innerHTML = ''; $('event-select').innerHTML = '<option>Sign in to load events</option>';
+        applying = true; teams = []; locations = []; handoffLog = []; savedNotes = ''; original.renderBoard(); original.renderVenueMap(); applying = false;
+        openDialog('Sign in to dispatch', `<form id="login-form"><fieldset class="stack-form"><label>Username<input name="username" required autocomplete="username" maxlength="50"></label><label>Password<input name="password" type="password" required autocomplete="current-password" maxlength="256"></label><button type="submit" class="primary-btn">Sign in</button></fieldset></form>`, 'login');
+        if (message) dialogError(message);
+    }
+    async function afterLogin() {
+        await refreshEventList();
+        if (eventList.length) await switchEvent(eventList[0].id); else { current = null; audit = []; renderAll(); }
+    }
+    async function bootstrap() {
+        content.inert = true;
+        if (location.protocol === 'file:') return startTraining();
+        try {
+            const response = await fetch('./api/session', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(7000) });
+            if (response.status === 404) {
+                let previouslyShared = false;
+                try { previouslyShared = localStorage.getItem('ems-dispatch-shared-origin') === '1'; } catch {}
+                if (previouslyShared) throw new Error('The shared server is unavailable.');
+                return startTraining();
+            }
+            if (!response.ok) throw new Error('The shared server is unavailable.');
+            const session = await response.json();
+            if (session.mode !== 'shared') throw new Error('The server returned an unexpected response.');
+            mode = 'shared'; user = session.user; csrf = session.csrf || '';
+            try { localStorage.setItem('ems-dispatch-shared-origin', '1'); } catch {}
+            if (session.authenticated) await afterLogin(); else openLogin();
+        } catch (error) {
+            mode = 'loading';
+            banner.innerHTML = '<strong>Connection unavailable</strong><span>Reload to reconnect to shared dispatch. You can also open the standalone training file for testing.</span>';
+            $('connection-state').textContent = 'Shared connection unavailable'; notify(error.message, true);
+        }
+    }
+
+    function download(name, data, type = 'application/json') {
+        const blob = new Blob([typeof data === 'string' ? data : JSON.stringify(data, null, 2)], { type });
+        const url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = name; link.click(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+    }
+    async function exportEvent() {
+        if (!current) return;
+        if (boardTimer) await flushBoard();
+        if (queue.length || pendingRemote) return notify('Wait for pending changes to save before exporting.', true);
+        let full = { event: current, audit };
+        if (mode === 'shared') full = await api(`events/${encodeURIComponent(current.id)}/export`);
+        download(`dispatch-event-${current.date}-${current.id.slice(0, 8)}.json`, { schemaVersion: 1, exportedAt: Date.now(), events: [full.event], audit: { [full.event.id]: full.audit } });
+    }
+    function exportCsv() {
+        if (!current) return;
+        const cell = v => { let s = String(v ?? ''); if (/^[\s]*[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+        const iso = n => n ? new Date(n).toISOString() : '';
+        const rows = [['Call', 'Stage', 'Reporting party', 'Location', 'Unit', 'Age (years)', 'Sex', 'CC / Notes', 'Nature of call', 'Outcome / resolution', 'Destination', 'EMS agency', 'EMS apparatus/unit', 'Created (UTC)', 'Dispatched (UTC)', 'On scene (UTC)', 'EMS activated (UTC)', 'Transport started (UTC)', 'Transport arrived (UTC)', 'Closed (UTC)', 'Assignment records (JSON)', 'Resource task records (JSON)', 'Earlier unassigned resource requests']];
+        for (const c of current.calls) rows.push([c.number, inClinicCare(c) ? 'In clinic care' : C.STAGES[c.stage], c.reporter, c.location, C.assigned(c).map(a => a.name).join('; '), c.patient.age, c.patient.sex, c.patient.chiefComplaint, c.nature, c.resolution, C.effectiveDestination(c), c.ems?.agency || '', c.ems?.unitIdentifier || '', ...['created', 'dispatched', 'onscene', 'emsRequested', 'transporting', 'arrived', 'closed'].map(k => iso(c.timestamps[k])), JSON.stringify(c.assignments), JSON.stringify(c.resourceTasks || []), (c.resources || []).join('; ')]);
+        download(`dispatch-calls-${current.date}.csv`, '\uFEFF' + rows.map(row => row.map(cell).join(',')).join('\r\n'), 'text/csv;charset=utf-8');
+    }
+    async function printCall() {
+        const c = current.calls.find(x => x.id === selectedCallId); if (!c) return;
+        let entries = audit.filter(a => a.callId === c.id);
+        if (mode === 'shared') {
+            try { entries = (await api(`events/${encodeURIComponent(current.id)}/calls/${encodeURIComponent(c.id)}/audit`)).audit; }
+            catch { notify('The complete call record could not be loaded. Reconnect before printing.', true); return; }
+        }
+        const recordTime = n => n ? new Date(n).toISOString() : 'Not recorded';
+        const assignments = c.assignments.map(a => `<section><h3>${esc(a.name)}</h3><p>Assigned: ${recordTime(a.assignedAt)}: ${a.releasedAt ? 'Released: ' + recordTime(a.releasedAt) : 'Still assigned'}</p><ul>${(a.history || []).map(h => `<li>${recordTime(h.at)}: ${C.STAGES[h.stage] || esc(h.stage)}${h.correction ? ' (correction)' : ''}${h.actor ? ': ' + esc(h.actor) : ''}</li>`).join('')}</ul></section>`).join('') || '<p>None</p>';
+        const tasks = (c.resourceTasks || []).map(t => `<p>${esc(t.name)}: ${esc(t.resource)}: assigned ${recordTime(t.createdAt)} by ${esc(t.createdBy)}: ${t.completedAt ? 'completed ' + recordTime(t.completedAt) + ' by ' + esc(t.completedBy) : 'active'}</p>`).join('') || '<p>None</p>';
+        const ems = c.timestamps.emsRequested ? `<h2>EMS details</h2><p>Activated: ${recordTime(c.timestamps.emsRequested)}</p><p>Transport destination: ${esc(c.ems?.destination || 'Not recorded')}</p><p>EMS agency: ${esc(c.ems?.agency || 'Not recorded')}</p><p>Responding apparatus/unit: ${esc(c.ems?.unitIdentifier || 'Not recorded')}</p>` : '';
+        printSheet.innerHTML = `<h1>${esc(current.name)}: Call #${c.number}</h1><p>${esc(current.date)}: ${esc(current.venueName)}: ${inClinicCare(c) ? 'In clinic care' : C.STAGES[c.stage]}</p><h2>Call details</h2><p>Reporting party: ${esc(c.reporter)}</p><p>Location: ${esc(c.location)}</p><p>Age: ${c.patient.age === '' ? 'Unknown' : esc(c.patient.age)}: Sex: ${esc(c.patient.sex)}</p><p>CC / Notes: ${esc(c.patient.chiefComplaint)}</p><p>Nature of call: ${esc(c.nature)}</p><p>Outcome / resolution: ${esc(c.resolution || 'Not recorded')}</p><p>Transport destination: ${esc(C.effectiveDestination(c) || 'Not recorded')}</p>${ems}<h2>Assignments and response history</h2>${assignments}<h2>Supporting resource tasks</h2>${tasks}${c.resources?.length ? '<p>Earlier unassigned requests: ' + esc(c.resources.join(', ')) + '</p>' : ''}<h2>First recorded times (UTC)</h2>${Object.entries(c.timestamps).map(([k, n]) => `<p>${esc(k)}: ${recordTime(n)}</p>`).join('')}<h2>Activity (UTC)</h2>${entries.map(a => `<p>${recordTime(a.at)}: ${esc(a.actor)}: ${esc(a.message)}</p>`).join('')}`;
+        window.print();
+    }
+    async function accessDialog() {
+        if (!current || mode !== 'shared' || user.role !== 'supervisor') return;
+        const [accounts, grants] = await Promise.all([api('users'), api(`events/${encodeURIComponent(current.id)}/access`)]);
+        openDialog('Event access', `<form id="access-form"><fieldset class="stack-form">${accounts.users.filter(u => u.role !== 'supervisor').map(u => `<label class="checkbox-label"><input name="userIds" type="checkbox" value="${esc(u.id)}"${grants.userIds.includes(u.id) ? ' checked' : ''}>${esc(u.username)} <span class="detail-meta">${esc(u.role)}</span></label>`).join('') || '<p>No dispatcher or viewer accounts have been created yet.</p>'}<div class="dialog-actions"><button type="button" class="secondary-btn" data-close-dialog>Cancel</button><button type="submit" class="primary-btn">Save access</button></div></fieldset></form>`, 'access');
+    }
+
+    $('new-call').addEventListener('click', e => e.detail > 1 ? undefined : openCallForm());
+    for (const type of ['click', 'beforeinput', 'dragstart', 'change']) content.addEventListener(type, e => {
+        if (pendingRemote) { e.preventDefault(); e.stopImmediatePropagation(); }
+    }, true);
+    $('new-event').addEventListener('click', () => openEventForm());
+    $('event-select').addEventListener('change', e => void switchEvent(e.target.value));
+    $('event-year').addEventListener('change', renderEvents);
+    $('show-clinic-patients').addEventListener('change', e => {
+        showClinicPatients = e.target.checked;
+        try { localStorage.setItem(clinicVisibilityKey, String(showClinicPatients)); } catch {}
+        renderCalls();
+    });
+    $('call-search').addEventListener('input', e => { query = e.target.value; renderCalls(); });
+    document.addEventListener('click', async e => {
+        const target = e.target.closest('[data-open-call],[data-call-filter],[data-new-call],[data-event-tool],#retry-save');
+        if (!target) return;
+        if (target.dataset.openCall) { e.preventDefault(); openCall(target.dataset.openCall); }
+        if (target.hasAttribute('data-new-call')) openCallForm();
+        if (target.dataset.callFilter) { callFilter = target.dataset.callFilter; renderCalls(); }
+        if (target.id === 'retry-save' && pendingRemote && !draining) {
+            await retryQueue();
+        }
+        if (target.dataset.eventTool) {
+            $('event-menu').open = false;
+            try {
+                const action = target.dataset.eventTool;
+                if (action === 'edit') openEventForm(true);
+                if (action === 'status' && current && confirm(`${current.status === 'closed' ? 'Reopen' : 'Close'} this event?`)) await execute({ type: current.status === 'closed' ? 'event.reopen' : 'event.close' });
+                if (action === 'access') await accessDialog();
+                if (action === 'export') await exportEvent();
+                if (action === 'csv') exportCsv();
+                if (action === 'import' && mode === 'training') restoreInput.click();
+                if (action === 'example' && mode === 'training') {
+                    const sample = makeTrainingExample(); current = sample.event; audit = sample.audit; saveTraining(); applyCurrent(); setView('venue');
+                }
+                if (action === 'logout' && mode === 'shared') {
+                    if (boardTimer && !(await flushBoard())) return;
+                    if (pendingRemote) return notify('Confirm the pending save before signing out.', true);
+                    await api('logout', { method: 'POST', body: '{}' }); user = null; csrf = ''; eventList = []; openLogin(); renderEvents();
+                }
+            } catch (error) { notify(error.message, true); }
+        }
+    });
+    $('venue-canvas').addEventListener('click', e => {
+        const pin = e.target.closest('.call-map-pin'); if (!pin) return;
+        e.preventDefault(); e.stopImmediatePropagation(); openCall(pin.dataset.openCall);
+    }, true);
+    $('venue-canvas').addEventListener('keydown', e => {
+        const pin = e.target.closest('.call-map-pin'); if (pin && ['Enter', ' '].includes(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); openCall(pin.dataset.openCall); }
+    }, true);
+    dialog.addEventListener('cancel', e => { e.stopPropagation(); if (dialog.dataset.view === 'login' || busy) e.preventDefault(); });
+    dialog.addEventListener('keydown', e => { e.stopPropagation(); });
+    dialog.addEventListener('click', async e => {
+        if (busy) return;
+        const button = e.target.closest('button'); if (!button) return;
+        if (button.hasAttribute('data-close-dialog')) { dialog.close(); return; }
+        if (button.hasAttribute('data-back-call')) { dialog.close(); openCall(selectedCallId); return; }
+        const c = current?.calls.find(x => x.id === selectedCallId);
+        if (button.dataset.releaseTeam && c) {
+            await execute({ type: 'call.release', callId: c.id, data: { teamId: button.dataset.releaseTeam } });
+        }
+        if (button.dataset.progressStage && c) {
+            if (button.dataset.progressStage === 'onscene') await execute({ type: 'call.progress', callId: c.id, data: { stage: 'onscene', ...(button.dataset.progressTeam ? { teamId: button.dataset.progressTeam } : {}) } });
+            else openAction('progress', button.dataset.progressStage, button.dataset.progressTeam || '');
+        }
+        if (button.dataset.callAction && c) {
+            const action = button.dataset.callAction;
+            if (action === 'print') printCall();
+            else if (action === 'edit') openCallForm(c);
+            else if (action === 'ems') await execute({ type: 'call.ems', callId: c.id });
+            else openAction(action);
+        }
+    });
+    dialog.addEventListener('change', e => {
+        if (!e.target.hasAttribute('data-cancellation-reason')) return;
+        const custom = e.target.value === '__other__', form = e.target.closest('form');
+        form.querySelector('.other-cancellation-field').hidden = !custom;
+        const input = form.querySelector('[data-other-cancellation]'); input.required = custom;
+        if (custom) input.focus();
+    });
+    dialog.addEventListener('submit', async e => {
+        e.preventDefault(); if (busy) return;
+        const form = e.target, fields = Object.fromEntries(new FormData(form));
+        try {
+            if (form.id === 'login-form') {
+                setBusy(true);
+                try { const result = await api('login', { method: 'POST', body: JSON.stringify(fields) }); user = result.user; csrf = result.csrf; mode = 'shared'; dialog.close(); setBusy(false); await afterLogin(); }
+                finally { setBusy(false); }
+            } else if (form.id === 'call-action-form') {
+                const type = form.dataset.action;
+                if (fields.resolution === '__other__') fields.resolution = fields.customReason || '';
+                delete fields.customReason;
+                const operation = { type: { progress: 'call.progress', correct: 'call.correctStage', close: 'call.close', cancel: 'call.cancel', reopen: 'call.reopen' }[type], callId: selectedCallId, data: { ...fields, ...(form.dataset.stage ? { stage: form.dataset.stage } : {}), ...(form.dataset.teamId ? { teamId: form.dataset.teamId } : {}) } };
+                if (await execute(operation)) { const c = current.calls.find(x => x.id === selectedCallId); callFilter = callBucket(c); dialog.close(); renderCalls(); openCall(c.id); }
+            } else if (form.id === 'event-form') {
+                if (form.dataset.edit === 'true') { if (await execute({ type: 'event.edit', data: fields })) dialog.close(); }
+                else {
+                    if (boardTimer && !(await flushBoard())) return;
+                    setBusy(true);
+                    try {
+                        if (mode === 'training') { current = C.createEvent(fields, blankBoard(fields.venueName), { id: uid(), now: Date.now() }); audit = [{ id: uid(), at: Date.now(), actor: user.username, type: 'event.create', message: 'Created event' }]; saveTraining(); }
+                        else {
+                            const previous = current;
+                            const request = { path: 'events', body: { requestId: uid(), meta: fields, board: blankBoard(fields.venueName) }, previous };
+                            if (!(await completeRemote(request))) return;
+                        }
+                        undoHistory.length = 0; updateUndoControls(); dialog.close(); applyCurrent();
+                    } finally { setBusy(false); }
+                }
+            } else if (form.id === 'access-form') {
+                const userIds = new FormData(form).getAll('userIds');
+                await api(`events/${encodeURIComponent(current.id)}/access`, { method: 'PUT', body: JSON.stringify({ userIds }) }); dialog.close(); notify('Event access saved.');
+            }
+        } catch (error) { dialogError(error.message); }
+    });
+    restoreInput.addEventListener('change', async () => {
+        const file = restoreInput.files[0]; restoreInput.value = ''; if (!file || mode !== 'training') return;
+        try {
+            if (file.size > 20 * 1024 * 1024) throw new Error('Choose a backup smaller than 20 MB.');
+            const backup = C.validateBackup(JSON.parse(await file.text()));
+            if (!confirm('Restore these events into training mode? Matching training events will be replaced.')) return;
+            for (const event of backup.events) { const i = training.events.findIndex(e => e.id === event.id); if (i < 0) training.events.push(event); else training.events[i] = event; training.audit[event.id] = backup.audit?.[event.id] || []; }
+            training.events = training.events.map(C.normalizeEvent);
+            current = C.normalizeEvent(backup.events[0]); audit = C.clone(training.audit[current.id]); saveTraining(); applyCurrent(); notify('Training backup restored.');
+        } catch (error) { notify(error.message, true); }
+    });
+    window.addEventListener('beforeunload', e => { if (boardTimer || pendingRemote || busy || [...fieldDrafts.values()].some(d => d.dirty)) { e.preventDefault(); e.returnValue = ''; } });
+    document.addEventListener('click', e => { if (!$('event-menu').contains(e.target)) $('event-menu').open = false; });
+    setInterval(async () => {
+        if (mode !== 'shared' || !user || !current || busy || pendingRemote || boardTimer || polling || document.hidden || (dialog.open && dialog.dataset.view !== 'call')) return;
+        polling = true;
+        try {
+            const data = await api(`events/${encodeURIComponent(current.id)}`);
+            if (data.event.revision !== current.revision || data.audit.length !== audit.length) { acceptConfirmed(data); current = C.normalizeEvent(data.event); audit = data.audit; undoHistory.length = 0; updateUndoControls(); applyCurrent(); }
+            $('connection-state').textContent = `Shared: ${user.username}`;
+        } catch (error) {
+            $('connection-state').textContent = 'Shared: connection unavailable';
+            if (error.status === 401) { user = null; current = null; audit = []; openLogin('Your session expired. Sign in again.'); }
+            if (error.status === 404) { current = null; audit = []; await refreshEventList(); if (eventList.length) await switchEvent(eventList[0].id); else openLogin('Event access changed. Contact a supervisor.'); }
+        } finally { polling = false; }
+    }, 3000);
+    dock.addEventListener('focusin', e => {
+        const row = e.target.closest('[data-call-id]');
+        if (row) { selectedCallId = row.dataset.callId; for (const [id, refs] of rowCache) refs.row.classList.toggle('is-selected', id === selectedCallId); }
+        if (e.target.dataset.callField) beginField(e.target);
+    });
+    dock.addEventListener('input', e => {
+        const input = e.target; if (!input.dataset.callField) return;
+        beginField(input); const key = fieldKey(input.dataset.callId, input.dataset.callField), draft = fieldDrafts.get(key);
+        if (draft) { draft.dirty = true; draft.error = false; }
+        clearTimeout(fieldTimers.get(key)); fieldTimers.set(key, setTimeout(() => { void commitField(input); }, 700));
+    });
+    dock.addEventListener('focusout', e => {
+        if (e.target.dataset.callField) { void commitField(e.target); renderCalls(); }
+        if (e.target.hasAttribute('data-unit-select')) renderCalls();
+    });
+    function activateEMS(callId) {
+        if (rowCall(callId)?.timestamps.emsRequested) return Promise.resolve(true);
+        if (readonly()) return Promise.resolve(false);
+        return execute({ type: 'call.ems', callId, data: {} });
+    }
+    function showResources(id) { selectedCallId = id; expandedResources.has(id) ? expandedResources.delete(id) : expandedResources.add(id); renderCalls(); }
+    dock.addEventListener('change', async e => {
+        const input = e.target, row = input.closest('[data-call-id]'), call = rowCall(row?.dataset.callId);
+        if (input.dataset.callField) return commitField(input);
+        if (!call || readonly()) return;
+        selectedCallId = call.id;
+        if (input.hasAttribute('data-unit-select')) {
+            const teamId = input.value; input.value = '';
+            if (!teamId) return;
+            if (call.assignments.length) return;
+            await execute({ type: 'call.assign', callId: call.id, data: { teamId } });
+        } else if (input.hasAttribute('data-outcome-select')) {
+            const refs = rowCache.get(call.id); refs.outcomeSelect.dataset.custom = String(input.value === '__other__');
+            refs.row.querySelector('.custom-outcome').hidden = input.value !== '__other__';
+            const text = refs.fields.get('resolution');
+            if (input.value === '__other__') { text.value = OUTCOMES.includes(call.resolution) ? '' : call.resolution; text.focus(); return; }
+            text.value = input.value; await commitField(text); renderCalls();
+        } else if (input.hasAttribute('data-resource-needed')) {
+            const panel = rowCache.get(call.id).resourcePanel, custom = input.value === '__other__';
+            panel.querySelector('.other-resource-field').hidden = !custom; panel.querySelector('[data-other-resource]').required = custom;
+            if (custom) panel.querySelector('[data-other-resource]').focus();
+        } else if (input.hasAttribute('data-resource-team')) colorTeam(input, input.value);
+    });
+    dock.addEventListener('submit', async e => {
+        if (!e.target.classList.contains('resource-task-form')) return;
+        e.preventDefault(); if (readonly()) return;
+        const panel = e.target.closest('[data-call-id]'), call = rowCall(panel.dataset.callId); if (!call) return;
+        const teamId = e.target.querySelector('[data-resource-team]').value, resourceInput = e.target.querySelector('[data-resource-needed]');
+        const resource = resourceInput.value === '__other__' ? e.target.querySelector('[data-other-resource]').value : resourceInput.value;
+        const taskId = uid(), saved = execute({ type: 'call.resource.add', callId: call.id, taskId, data: { teamId, resource } });
+        if (rowCall(call.id).resourceTasks.some(t => t.id === taskId)) { resourceInput.value = ''; e.target.querySelector('[data-other-resource]').value = ''; e.target.querySelector('[data-other-resource]').required = false; e.target.querySelector('.other-resource-field').hidden = true; }
+        await saved;
+    });
+    dock.addEventListener('pointerdown', e => {
+        const button = e.target.closest('[data-row-response],[data-unit-response]');
+        if (button) pressedResponses.set(button, { stage: button.dataset.nextStage, teamId: button.dataset.teamId });
+    });
+    dock.addEventListener('click', async e => {
+        const button = e.target.closest('button'), row = button?.closest('[data-call-id]');
+        if (!button || !row) return;
+        const call = rowCall(row.dataset.callId); if (!call) return;
+        selectedCallId = call.id;
+        if (button.hasAttribute('data-row-more')) { showExtra(call.id); return; }
+        if (button.hasAttribute('data-row-resources')) { showResources(call.id); return; }
+        if (button.dataset.rowTool === 'history') return loadRowHistory(call.id);
+        if (button.dataset.rowTool === 'print') return printCall();
+        if (readonly()) return;
+        if (button.hasAttribute('data-row-ems')) return activateEMS(call.id);
+        if (button.hasAttribute('data-task-complete')) await execute({ type: 'call.resource.complete', callId: call.id, data: { taskId: button.dataset.taskId } });
+        else if (button.hasAttribute('data-row-response') || button.hasAttribute('data-unit-response')) {
+            const intent = pressedResponses.get(button) || { stage: button.dataset.nextStage, teamId: button.dataset.teamId }; pressedResponses.delete(button);
+            if (intent.stage === 'release') await execute({ type: 'call.release', callId: call.id, data: { teamId: intent.teamId } });
+            else if (intent.stage) await execute({ type: 'call.progress', callId: call.id, data: { stage: intent.stage, teamId: intent.teamId } });
+        } else if (button.hasAttribute('data-row-close')) {
+            if (C.active(call)) await execute({ type: 'call.close', callId: call.id, data: { resolution: call.resolution || '' } });
+            else openAction('reopen');
+        } else if (button.dataset.rowTool) openAction(button.dataset.rowTool, undefined, button.dataset.rowTool === 'correct' ? unitForRow(call)?.teamId || '' : '');
+    });
+
+    dock.addEventListener('keydown', e => {
+        const input = e.target;
+        if (!input.dataset.callField) return;
+        const call = rowCall(input.dataset.callId); if (!call) return;
+        if (e.key === 'Escape') {
+            const key = fieldKey(call.id, input.dataset.callField), draft = fieldDrafts.get(key);
+            if (!draft?.dirty && !draft?.error) return;
+            e.preventDefault(); e.stopPropagation();
+            clearTimeout(fieldTimers.get(key)); fieldTimers.delete(key); fieldDrafts.delete(key); rowErrors.delete(call.id);
+            input.value = valueAt(call, input.dataset.callField) ?? ''; renderCalls();
+        } else if (e.key === 'Enter') {
+            if (input.tagName.toLowerCase() === 'textarea' && input.dataset.callField !== 'location' && !e.ctrlKey && !e.metaKey) return;
+            e.preventDefault(); void commitField(input);
+            if (input.dataset.callField === 'location' && !C.assigned(call).length) rowCache.get(call.id).unit.focus({ preventScroll: true });
+        }
+    });
+    document.addEventListener('keydown', e => {
+        if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'n' && !e.repeat && !dialog.open) { e.preventDefault(); void openCallForm(); }
+    });
+
+    setInterval(() => renderResponseTimers(), 1000);
+    void bootstrap();
+})();
