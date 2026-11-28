@@ -687,6 +687,23 @@ select option { background: var(--surface); color: var(--ink); }
     .appearance-btn, .venue-camera button, .venue-levels button, .venue-picker select, .venue-filter, .venue-search { min-height: 44px; }
 }
 
+@media screen and (max-width: 1000px) {
+    .input-field :is(input,select), .status-select, .location-select, .post-name-select, .pit-side-select { min-height: 44px; font-size: 1rem; }
+    .delete-btn, .remove-location, .venue-deselect { min-width: 44px; min-height: 44px; }
+    .main-layout, .activity-layout { grid-template-columns: minmax(0, 1fr); }
+    .masthead { position: static; }
+    .venue-map-toolbar { flex-wrap: wrap; }
+    .venue-team-picker { display: block; flex: 1 1 160px; }
+    .roster-scroll { overscroll-behavior-x: contain; }
+}
+@media screen and (max-width: 560px) {
+    .location-form { flex-wrap: wrap; }
+    .location-form .input-field { flex: 1 1 100%; }
+    .fixed-posts { grid-template-columns: minmax(0, 1fr); }
+    .venue-map-toolbar > * { max-width: 100%; }
+    .venue-legend { flex-wrap: wrap; }
+}
+
 /* Only displaced labels get a callout. Unit dots and map scale stay compact. */
 .venue-label-callout { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1; }
 .venue-map-unit.is-selected .venue-label-callout { stroke: var(--accent); }

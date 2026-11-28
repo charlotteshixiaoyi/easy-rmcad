@@ -1,9 +1,9 @@
 const root = self.registration.scope;
 const cachePrefix = `ems-dispatch-app:${root}:`;
-const cacheName = `${cachePrefix}v34`;
+const cacheName = `${cachePrefix}v36`;
 const home = new URL('index.html', root).href;
 const assets = [
-    'appearance.js?v=27', 'board.css?v=27', 'board.js?v=32', 'dispatch-core.js?v=4', 'workspace.js?v=8', 'workspace.css?v=7', 'dispatch.svg', 'manifest.webmanifest', 'dispatch-192.png', 'dispatch-512.png'
+    'appearance.js?v=27', 'board.css?v=29', 'board.js?v=32', 'dispatch-core.js?v=4', 'workspace.js?v=9', 'workspace.css?v=9', 'dispatch.svg', 'manifest.webmanifest', 'dispatch-192.png', 'dispatch-512.png'
 ].map(path => new URL(path, root).href);
 
 self.addEventListener('install', event => {

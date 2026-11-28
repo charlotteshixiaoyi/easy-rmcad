@@ -46,6 +46,13 @@
         <div class="call-console-actions"><button type="button" id="new-call" class="primary-btn">Incoming call</button></div></div>
         <div id="resource-summary" class="resource-summary" hidden></div><div class="call-table-scroll" id="call-scroll"><table class="dispatch-call-table" aria-label="Calls and dispatch actions"><colgroup><col class="call-id-col"><col class="call-reporter-col"><col class="call-location-col"><col class="call-unit-col"><col class="call-response-col"><col class="call-age-col"><col class="call-sex-col"><col class="call-info-col"><col class="call-nature-col"><col class="call-outcome-col"><col class="call-actions-col"></colgroup><thead><tr><th scope="col">Call</th><th scope="col">Reporting party</th><th scope="col">Location</th><th scope="col">Unit</th><th scope="col">Response</th><th scope="col">Age</th><th scope="col">Sex</th><th scope="col">CC / Notes</th><th scope="col">Nature of call</th><th scope="col">Outcome / resolution</th><th scope="col">Actions</th></tr></thead><tbody id="call-list"></tbody></table></div><datalist id="call-post-suggestions"></datalist>`;
     shell.prepend(dock);
+    // Keep the same editable record when CSS presents a row as a mobile card.
+    const callColumnLabels = [...dock.querySelectorAll('thead th')].map(heading => heading.textContent);
+    dock.querySelector('table').setAttribute('role', 'table');
+    dock.querySelector('thead').setAttribute('role', 'rowgroup');
+    dock.querySelector('thead tr').setAttribute('role', 'row');
+    dock.querySelector('tbody').setAttribute('role', 'rowgroup');
+    for (const heading of dock.querySelectorAll('thead th')) heading.setAttribute('role', 'columnheader');
     $('show-clinic-patients').checked = showClinicPatients;
     const globalDispatchControls = document.querySelector('.dispatch-mode-controls');
     dock.querySelector('.call-console-actions').prepend(globalDispatchControls);
@@ -216,6 +223,7 @@
     }
     function createCallRow(call) {
         const row = document.createElement('tr'); row.className = 'dispatch-call-row'; row.dataset.callId = call.id;
+        row.setAttribute('role', 'row');
         row.innerHTML = `<th scope="row" class="row-call-id"><span class="call-number"></span><span class="row-save"></span></th><td class="row-reporter-cell"><select data-call-field="reporter"></select></td>
             <td><textarea class="row-location long-text" data-call-field="location" rows="1" maxlength="120"></textarea></td>
             <td class="row-unit-cell"><select class="row-unit" data-unit-select></select><div class="row-team-identifiers"></div></td>
@@ -231,6 +239,17 @@
         extra.innerHTML = '<td colspan="11"><div class="more-ems-details" hidden></div><div class="call-extra-tools"><button type="button" class="text-btn" data-row-tool="history">Activity history</button><button type="button" class="text-btn" data-row-tool="correct">Correct response status</button><button type="button" class="text-btn" data-row-tool="print">Print call record</button><button type="button" class="text-btn danger-text" data-row-tool="cancel">Cancel call</button><button type="button" class="text-btn" data-row-tool="reopen">Reopen call</button></div></td>';
         const resourcePanel = document.createElement('tr'); resourcePanel.className = 'call-resource-row'; resourcePanel.dataset.callId = call.id; resourcePanel.hidden = true;
         resourcePanel.innerHTML = `<td colspan="11"><form class="resource-task-form" aria-label="Resource assignment"><div class="resource-choice"><select name="resource" data-resource-needed required aria-label="Select resource"><option value="">Select resource</option>${options(['Additional unit', ...C.RESOURCES], '')}<option value="__other__">Other</option></select><label class="other-resource-field" hidden><span class="sr-only">Other resource</span><textarea class="long-text" name="otherResource" data-other-resource maxlength="100" rows="1"></textarea></label></div><select name="teamId" data-resource-team required aria-label="Select unit"></select><button type="submit" class="primary-btn" data-resource-add>Assign unit</button></form><p class="resource-legacy" hidden></p><ul class="resource-task-list"></ul><details class="row-unit-management"><summary>Response units</summary><div class="unit-response-list"></div></details></td>`;
+        for (const [index, cell] of [...row.querySelectorAll('th,td')].entries()) {
+            cell.dataset.label = callColumnLabels[index];
+            cell.setAttribute('role', index === 0 ? 'rowheader' : 'cell');
+            for (const field of cell.querySelectorAll('input,select,textarea')) {
+                if (!field.hasAttribute('aria-label')) field.setAttribute('aria-label', callColumnLabels[index]);
+            }
+        }
+        for (const panel of [alert, extra, resourcePanel]) {
+            panel.setAttribute('role', 'row');
+            panel.querySelector('td').setAttribute('role', 'cell');
+        }
         const fields = new Map([...row.querySelectorAll('[data-call-field]')].map(n => [n.dataset.callField, n]));
         const refs = { row, extra, resourcePanel, alert, fields, unit: row.querySelector('[data-unit-select]'), response: row.querySelector('[data-row-response]'), number: row.querySelector('.call-number'), stage: row.querySelector('.row-stage'), status: row.querySelector('.response-status'), elapsed: row.querySelector('.row-elapsed'), separator: row.querySelector('.response-separator'), save: row.querySelector('.row-save'), ems: row.querySelector('[data-row-ems]'), emsStatus: row.querySelector('.ems-activation-status'), outcomeSelect: row.querySelector('[data-outcome-select]'), resources: row.querySelector('[data-row-resources]'), more: row.querySelector('[data-row-more]'), close: row.querySelector('[data-row-close]'), teamLabels: new Map(), unitRows: new Map(), taskRows: new Map() };
         for (const [path, input] of fields) registerCallField(input, call.id, path);

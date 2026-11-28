@@ -654,5 +654,135 @@
 .dispatch-call-row[data-expanded="true"] > th { border-left: 3px solid var(--accent); padding-left: 1px; }
 .call-extra-row > td, .call-resource-row > td { border-left-color: var(--accent); }
 
+/* The same rows become labeled cards as the available viewport gets narrower. */
+@media screen and (max-width: 1000px) {
+    .has-workspace .wrap {
+        box-sizing: border-box; width: 100%;
+        padding-left: max(12px, env(safe-area-inset-left));
+        padding-right: max(12px, env(safe-area-inset-right));
+    }
+    .event-strip, .event-buttons { flex-wrap: wrap; }
+    .event-picker { min-width: 0; }
+    .event-picker select { min-width: 0; max-width: 100%; }
+    .has-workspace #call-dock .call-console-toolbar { display: flex; flex-wrap: wrap; gap: 12px; padding: 12px; }
+    .call-console-heading { flex: 1 1 auto; }
+    .call-console-tools { flex: 1 1 100%; flex-wrap: wrap; order: 3; }
+    .call-console .call-view-controls { flex: 1 1 auto; flex-wrap: wrap; }
+    .call-search-field { flex: 1 1 180px; }
+    .call-console-actions { flex: 1 1 auto; flex-wrap: wrap; }
+    .call-console .dispatch-mode-controls { width: auto; flex-wrap: wrap; }
+    .call-console .resource-summary { overflow-wrap: anywhere; }
+    .call-table-scroll, .has-workspace.is-dispatch-mode .call-table-scroll {
+        max-height: none; overflow: visible; scrollbar-gutter: auto;
+    }
+    .dispatch-call-table { display: block; width: 100%; min-width: 0; max-width: 100%; }
+    .dispatch-call-table colgroup { display: none; }
+    /* Retain the column headers for assistive technology. */
+    .dispatch-call-table thead {
+        position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+        overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+    }
+    .dispatch-call-table tbody { display: block; padding: 12px; }
+    .dispatch-call-row {
+        display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px;
+        height: auto; padding: 16px; margin-bottom: 12px;
+        border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface);
+    }
+    .dispatch-call-row.is-selected { border-color: var(--accent); }
+    .dispatch-call-row > :is(th,td) { display: block; min-width: 0; padding: 0; border: 0; text-align: left; }
+    .dispatch-call-row > th, .dispatch-call-row.is-selected > th, .dispatch-call-row[data-expanded="true"] > th {
+        display: flex; align-items: baseline; gap: 8px; grid-column: 1 / -1;
+        padding: 0 0 10px; border: 0; border-bottom: 1px solid var(--line);
+    }
+    .dispatch-call-row > :is(th,td)::before {
+        content: attr(data-label); display: block; margin-bottom: 5px;
+        font-size: .8125rem; font-weight: 600; line-height: 1.4; color: var(--muted);
+    }
+    .has-workspace #call-dock .call-number { font-size: 1.125rem; }
+    .dispatch-call-row > :nth-child(8), .dispatch-call-row > :last-child { grid-column: 1 / -1; }
+    .response-inline, .response-status { flex-wrap: wrap; }
+    .response-status .row-stage { white-space: normal; }
+    .has-workspace #call-dock .response-button { margin-top: 0; }
+    .call-row-actions { flex-wrap: wrap; gap: 8px; }
+    .has-workspace #call-dock .call-row-actions button { flex: 1 1 auto; }
+    .call-extra-row, .call-resource-row, .call-row-alert, .empty-call-table { display: block; }
+    .call-extra-row > td, .call-resource-row > td, .call-row-alert > td, .empty-call-table > td {
+        display: block; width: 100%; box-sizing: border-box;
+    }
+    .call-extra-row, .call-resource-row, .call-row-alert { margin: -12px 0 12px; }
+    .call-extra-row > td, .call-resource-row > td { padding: 12px; }
+    .ems-inline-fields { flex-wrap: wrap; align-items: stretch; }
+    .ems-inline-fields label { flex: 1 1 200px; flex-direction: column; align-items: stretch; }
+    .ems-inline-fields label > span { white-space: normal; }
+    .resource-task-form { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 10px; }
+    .resource-choice { flex-wrap: wrap; }
+    .resource-choice > select, .resource-choice .other-resource-field { flex-basis: 100%; }
+    .resource-task-form [data-resource-add] { grid-column: 1 / -1; }
+    .unit-response-item { flex-wrap: wrap; }
+    .has-workspace .venue-layout, .has-workspace:not(.is-dispatch-mode) .venue-layout {
+        display: flex; flex-direction: column; height: auto; max-height: none;
+    }
+    .has-workspace .venue-map-card, .has-workspace:not(.is-dispatch-mode) .venue-map-card {
+        flex: 0 0 auto; height: clamp(300px, 65dvh, 560px);
+    }
+    .has-workspace .venue-sidebar, .has-workspace.is-dispatch-mode .venue-sidebar {
+        display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); height: auto; overflow: visible;
+    }
+    .has-workspace .venue-unassigned-panel { max-height: 260px; }
+    .has-workspace .venue-unit-panel { height: 280px; min-height: 0; }
+    .has-workspace .venue-inspector { max-height: none; }
+    /* A phone needs page scrolling even when dispatch fills the browser. */
+    body.has-workspace.is-dispatch-mode { overflow: auto; }
+    .has-workspace.is-dispatch-mode main.wrap {
+        height: auto; min-height: 100dvh; padding-top: max(8px, env(safe-area-inset-top));
+        padding-bottom: max(12px, env(safe-area-inset-bottom));
+    }
+    .has-workspace.is-dispatch-mode :is(#venue-panel, #venue-content, .workspace-shell, .dispatch-main) {
+        display: block; height: auto; min-height: 0;
+    }
+    .has-workspace.is-dispatch-mode.is-board-dispatch-mode .dispatch-main { height: auto; overflow: visible; }
+    .has-workspace.is-dispatch-mode .venue-heading { display: none; }
+    .workspace-toast { bottom: max(12px, env(safe-area-inset-bottom)); }
+}
+
+@media screen and (max-width: 560px) {
+    .call-console-actions { flex-basis: 100%; justify-content: space-between; }
+    .call-console .dispatch-mode-controls { margin-left: 0; }
+    .call-console-tools, .call-console .call-view-controls { gap: 12px; }
+    .call-search-field { flex-basis: 100%; }
+    .dispatch-call-table tbody { padding: 8px; }
+    .dispatch-call-row { padding: 12px; gap: 14px 12px; }
+    .dispatch-call-row > td { grid-column: 1 / -1; }
+    .dispatch-call-row > :nth-child(6), .dispatch-call-row > :nth-child(7) { grid-column: auto; }
+    .resource-task-form { grid-template-columns: minmax(0,1fr); }
+    .resource-task-form [data-resource-add] { grid-column: auto; }
+    .has-workspace .venue-sidebar, .has-workspace.is-dispatch-mode .venue-sidebar { grid-template-columns: minmax(0,1fr); }
+    .form-grid { grid-template-columns: minmax(0,1fr); }
+    .workspace-dialog, .workspace-dialog.wide-dialog { width: calc(100% - 24px); padding: 16px; }
+    .dialog-actions { flex-wrap: wrap; }
+}
+
+/* Keep the larger controls within the mobile layout breakpoint. */
+@media screen and (max-width: 1000px) {
+    .has-workspace #call-dock button, .has-workspace #call-dock .call-row-actions button,
+    .has-workspace #call-dock .call-filters button, .has-workspace #call-dock #new-call,
+    .has-workspace #workspace-dialog button { min-height: 44px; padding: 10px; }
+    .has-workspace #workspace-dialog .dialog-close { min-width: 44px; flex-shrink: 0; }
+    .response-inline, .response-status { flex-wrap: wrap; }
+    .response-status .row-stage { white-space: normal; }
+    .has-workspace #call-dock .call-row-actions { flex-wrap: wrap; gap: 6px; }
+    .has-workspace #call-dock :is(input:not([type="checkbox"]),select,textarea),
+    .has-workspace #call-dock #call-search,
+    .has-workspace #workspace-dialog :is(input:not([type="checkbox"]),select,textarea) {
+        min-height: 44px; height: auto; font-size: 1rem; padding-block: 10px;
+    }
+    .has-workspace #call-dock textarea.long-text, .has-workspace #workspace-dialog textarea.long-text {
+        min-height: 64px; height: 64px; font-size: 1rem;
+    }
+    .clinic-patient-toggle { min-height: 44px; white-space: normal; }
+    .clinic-patient-toggle input { flex-shrink: 0; width: 22px; height: 22px; }
+    .has-workspace .event-picker select, .has-workspace .year-filter select { min-height: 44px; font-size: 1rem; }
+}
+
 .has-workspace #call-dock .row-age { padding-inline: 1px; }
 .has-workspace #call-dock .row-sex { padding-left: 3px; padding-right: 14px; background-size: 8px 6px; background-position: right 3px center; }

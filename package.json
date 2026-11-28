@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node scripts/preview.mjs",
     "dev": "node scripts/preview.mjs",
-    "test": "node tests/venue-state.test.mjs && node tests/dispatch-mode.test.mjs && node tests/appearance.test.mjs && node tests/map-labels.test.mjs && node --test tests/assignments-v3.test.mjs tests/interface-v3.test.mjs tests/interface-v4.test.mjs tests/interface-v5.test.mjs tests/interface-v6.test.mjs tests/clinic-arrival-fix.test.mjs tests/calls.test.mjs tests/workspace.test.mjs tests/quick-calls.test.mjs tests/row-sync.test.mjs tests/event-venue.test.mjs tests/toolbar.test.mjs",
+    "test": "node tests/venue-state.test.mjs && node tests/dispatch-mode.test.mjs && node tests/appearance.test.mjs && node tests/map-labels.test.mjs && node --test tests/assignments-v3.test.mjs tests/interface-v3.test.mjs tests/interface-v4.test.mjs tests/interface-v5.test.mjs tests/interface-v6.test.mjs tests/clinic-arrival-fix.test.mjs tests/calls.test.mjs tests/workspace.test.mjs tests/quick-calls.test.mjs tests/row-sync.test.mjs tests/event-venue.test.mjs tests/toolbar.test.mjs tests/responsive.test.mjs",
     "build": "python3 scripts/build-static.py",
     "build:standalone": "python3 scripts/build-standalone.py"
   }
