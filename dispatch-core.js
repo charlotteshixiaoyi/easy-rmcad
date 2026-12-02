@@ -1,8 +1,8 @@
 /* Shared dispatch rules. Runs in the browser and in the Node server. */
 (function (root, factory) {
-    if (typeof module === 'object' && module.exports) module.exports = factory();
-    else root.DispatchCore = factory();
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+    if (typeof module === 'object' && module.exports) module.exports = factory(require('./note-crdt.js'));
+    else root.DispatchCore = factory(root.DispatchNotes);
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (Notes) {
     'use strict';
     const REPORTERS = ['Unknown', 'Bystander', 'Friend / Family', 'GSR / Usher', 'Law Enforcement', 'OTHER', 'Security', 'Self', 'Staff (Other)', 'Rockmed'];
     const NATURES = ['Assault / Battery', 'ETOH', 'Allergic Reaction', 'Chest Pain / SOB', 'CPR in Progress', 'Lift Assist', 'OTHER', 'Possible Seizure', 'Possible Stroke', 'Smoke / Fire', 'Slip and Fall', 'Trip and Fall', 'Shooting', 'Stabbing', 'Trauma', 'Unresponsive', 'Unknown Medical', 'IPR / Psych', 'Syncope', 'N / V', 'Injury'];
@@ -57,7 +57,9 @@
             locationIds.add(p.id);
             return { id: p.id, name: text(p.name, 'Post name', 60, true) };
         });
-        return { teams, locations, notes: text(input.notes || '', 'Shift notes', 10000), venue: input.venue === 'bill-graham' ? 'bill-graham' : '', venueBoardPosts: Array.isArray(input.venueBoardPosts) ? input.venueBoardPosts.filter(x => typeof x === 'string' && /^venue-[a-z0-9-]+$/.test(x)).slice(0, 100) : [], pitSide: input.pitSide === 'stage-right' ? 'stage-right' : 'stage-left', additionalVenueLocations: Array.isArray(input.additionalVenueLocations) ? [...new Set(input.additionalVenueLocations.filter(x => ['outside', 'b', '3'].includes(x)))] : [], handoffLog: [] };
+        const normalizedNotes = text(input.notes || '', 'Shift notes', 10000);
+        if (input.notes?.length > 10000) fail('Shift notes must be 10,000 characters or fewer.');
+        return { teams, locations, notes: input.notesState ? input.notes || '' : normalizedNotes, ...(input.notesState ? { notesState: text(input.notesState, 'Notes state', 400000) } : {}), venue: input.venue === 'bill-graham' ? 'bill-graham' : '', venueBoardPosts: Array.isArray(input.venueBoardPosts) ? input.venueBoardPosts.filter(x => typeof x === 'string' && /^venue-[a-z0-9-]+$/.test(x)).slice(0, 100) : [], pitSide: input.pitSide === 'stage-right' ? 'stage-right' : 'stage-left', additionalVenueLocations: Array.isArray(input.additionalVenueLocations) ? [...new Set(input.additionalVenueLocations.filter(x => ['outside', 'b', '3'].includes(x)))] : [], handoffLog: [] };
     }
     function createEvent(meta, initialBoard, context) {
         return { schemaVersion: 1, id: context.id, ...metadata(meta), status: 'open', createdAt: context.now, updatedAt: context.now, revision: 0, nextCallNumber: 1, board: board(initialBoard), calls: [] };
@@ -161,7 +163,7 @@
         if (!['dispatcher', 'supervisor'].includes(role)) fail('This account has view-only access.');
         if (!operation || typeof operation.type !== 'string') fail('Invalid action.');
         if (event.status === 'closed' && operation.type !== 'event.reopen') fail('This event is closed. A supervisor can reopen it.');
-        const input = operation.data || {};
+        const input = clone(operation.data || {});
         let message = '', callId = null, details;
         const getCall = () => {
             const c = event.calls.find(x => x.id === operation.callId);
@@ -176,8 +178,34 @@
             if (operation.type === 'event.close' && event.calls.some(active)) fail('Close or cancel all open calls before closing the event.');
             event.status = operation.type === 'event.close' ? 'closed' : 'open';
             message = event.status === 'closed' ? 'Closed event' : 'Reopened event';
-        } else if (operation.type === 'board.replace') {
+        } else if (operation.type === 'notes.update') {
+            Object.assign(event.board, Notes.apply(event.board, input.update));
+            message = 'Updated shift notes';
+        } else if (operation.type === 'board.patch' || operation.type === 'board.replace') {
+            if (operation.type === 'board.patch') {
+                const next = clone(event.board);
+                for (const patch of input.fields || []) {
+                    if (!Array.isArray(patch.path) || patch.path.length < 1 || patch.path.length > 3 || patch.path.some(key => typeof key !== 'string' || ['__proto__', 'prototype', 'constructor'].includes(key))) fail('Invalid board field.');
+                    const [collection, , field] = patch.path;
+                    if (['teams', 'locations'].includes(collection)) {
+                        if (patch.path.length < 2 || (patch.path.length === 3 && !(collection === 'teams' ? ['name', 'status', 'zone', 'location', 'statusSince', 'mealBreak'] : ['name']).includes(field))) fail('Invalid board field.');
+                    } else if (patch.path.length !== 1 || !['venue', 'venueBoardPosts', 'pitSide', 'additionalVenueLocations'].includes(collection)) fail('Invalid board field.');
+                    let target = next;
+                    for (const key of patch.path.slice(0, -1)) {
+                        target = Array.isArray(target) ? target.find(item => item.id === key) : target[key];
+                        if (!target) fail('This unit or post changed. Review the board.');
+                    }
+                    const key = patch.path.at(-1), value = Array.isArray(target) ? target.find(item => item.id === key) : target[key];
+                    if (JSON.stringify(value ?? null) !== JSON.stringify(patch.expected ?? null)) fail('This board field changed on another screen.');
+                    if (Array.isArray(target)) { const index = target.findIndex(item => item.id === key); if (patch.value == null) { if (index >= 0) target.splice(index, 1); } else if (index >= 0) target[index] = clone(patch.value); else target.push(clone(patch.value)); }
+                    else target[key] = clone(patch.value);
+                }
+                input.teams = next.teams; input.locations = next.locations;
+                Object.assign(input, next);
+            }
             const nextBoard = board(input);
+            // Shared text has its own CRDT operation; board edits preserve that state.
+            if (event.board.notesState) { nextBoard.notesState = event.board.notesState; nextBoard.notes = event.board.notes; }
             for (const team of event.board.teams) if (workForTeam(event, team.id).length) {
                 const nextTeam = nextBoard.teams.find(t => t.id === team.id);
                 if (!nextTeam) fail(`Complete ${team.name}'s active assignments before removing the unit.`);

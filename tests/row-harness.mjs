@@ -8,7 +8,10 @@ import { createRequire } from 'node:module';
 import { makeDocument, Element } from './dom-fixture.mjs';
 const root = new URL('../', import.meta.url);
 const source = name => fs.readFileSync(new URL(name, root), 'utf8');
-const Core = createRequire(import.meta.url)('../dispatch-core.js');
+const require = createRequire(import.meta.url);
+const Core = require('../dispatch-core.js');
+const Notes = require('../note-crdt.js');
+const Storage = require('../offline-store.js');
 const originalQueryAll = Element.prototype.querySelectorAll;
 Element.prototype.querySelectorAll = function (selector) {
     if (selector.endsWith(':checked')) return originalQueryAll.call(this, selector.slice(0, -8)).filter(x => x.checked);
@@ -58,13 +61,13 @@ export async function harness(fetcher, options = {}) {
     class TestURL extends URL { static createObjectURL(blob) { lastBlob = blob; return 'blob:test'; } static revokeObjectURL() {} }
     const NativeDate = Date;
     const RuntimeDate = options.clock ? class extends NativeDate { constructor(...args) { super(...(args.length ? args : [options.clock.now])); } static now() { return options.clock.now; } } : NativeDate;
-    const context = vm.createContext({ document, navigator: {}, location: { protocol: fetcher ? 'https:' : 'file:', href: 'file:///training.html' }, localStorage: { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, String(value)) }, crypto: { randomUUID }, CSS: { escape: s => s }, Intl, Date: RuntimeDate, Set, Map, JSON, Math, Object, Number, String, Array, Blob, URL: TestURL, FormData: FormFields, AbortController, AbortSignal, fetch: fetcher, innerWidth: 1440, innerHeight: 1000, scrollY: 0, scrollX: 0, getComputedStyle: () => ({}), requestAnimationFrame: () => 1, cancelAnimationFrame() {}, setInterval: fn => { intervals.push(fn); return intervals.length; }, setTimeout: (fn, ms) => { timers.set(++timerId, { fn, ms }); return timerId; }, clearTimeout: id => timers.delete(id), confirm: () => true, addEventListener() {}, print() {}, console });
+    const context = vm.createContext({ document, navigator: {}, DispatchNotes: Notes, DispatchStorage: Storage, dispatchOfflineStore: options.offlineStore || new Storage.MemoryStore(), location: { protocol: fetcher ? 'https:' : 'file:', href: 'file:///training.html' }, localStorage: { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, String(value)) }, crypto: { randomUUID }, CSS: { escape: s => s }, Intl, Date: RuntimeDate, Set, Map, JSON, Math, Object, Number, String, Array, Blob, URL: TestURL, FormData: FormFields, AbortController, AbortSignal, fetch: fetcher, innerWidth: 1440, innerHeight: 1000, scrollY: 0, scrollX: 0, getComputedStyle: () => ({}), requestAnimationFrame: () => 1, cancelAnimationFrame() {}, setInterval: fn => { intervals.push(fn); return intervals.length; }, setTimeout: (fn, ms) => { timers.set(++timerId, { fn, ms }); return timerId; }, clearTimeout: id => timers.delete(id), confirm: () => true, addEventListener() {}, print() {}, console });
     context.window = context;
     const run = code => vm.runInContext(code, context);
-    for (const name of ['appearance.js', 'board.js', 'dispatch-core.js', 'workspace.js']) run(source(name));
-    for (let i = 0; i < 12; i++) await Promise.resolve();
+    for (const name of ['appearance.js', 'board.js', 'dispatch-core.js', 'sync-engine.js', 'workspace.js']) run(source(name));
+    for (let i = 0; i < 160; i++) await Promise.resolve();
     const el = id => document.getElementById(id);
-    const click = async selector => { const node = document.querySelector(selector); assert.ok(node, 'Missing control ' + selector); await node.fire('click').done; };
-    const submit = async (id, values = {}) => { const form = el(id); assert.ok(form, 'Missing form ' + id); for (const [name, value] of Object.entries(values)) { const field = form.querySelector(`[name="${name}"]`); assert.ok(field, 'Missing field ' + name); field.value = value; } await form.fire('submit').done; };
-    return { document, data, el, run, click, submit, tick: () => { for (const fn of intervals) fn(); }, get blob() { return lastBlob; }, get training() { return JSON.parse(data.get('ems-dispatch-training-workspace-v1')); } };
+    const click = async selector => { const node = document.querySelector(selector); assert.ok(node, 'Missing control ' + selector); await node.fire('click').done; for (let i = 0; i < 120; i++) await Promise.resolve(); };
+    const submit = async (id, values = {}) => { const form = el(id); assert.ok(form, 'Missing form ' + id); for (const [name, value] of Object.entries(values)) { const field = form.querySelector(`[name="${name}"]`); assert.ok(field, 'Missing field ' + name); field.value = value; } await form.fire('submit').done; for (let i = 0; i < 120; i++) await Promise.resolve(); };
+    return { document, data, el, run, click, submit, offlineStore: context.dispatchOfflineStore, tick: async () => { await Promise.all(intervals.map(fn => fn())); }, get blob() { return lastBlob; }, get training() { return JSON.parse(data.get('ems-dispatch-training-workspace-v1')); } };
 }

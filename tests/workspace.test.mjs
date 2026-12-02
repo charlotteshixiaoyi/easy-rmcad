@@ -71,7 +71,7 @@ test('new events still close and reopen without affecting the previous event', a
  await h.click('[data-event-tool="export"]'); const backup=JSON.parse(await h.blob.text()); assert.equal(backup.events[0].name,'Empty shift');
 });
 
-test('shared mode queues a rapid create, assignment and stage change and keeps patient details out of browser storage',async()=>{
+test('shared mode journals a rapid create, assignment and stage change in account-scoped storage',async()=>{
  let event=C.createEvent({name:'Shared test',date:'2026-11-26'},{teams:[{id:'t1',name:'ONE',status:'roaming',location:'unassigned',statusSince:Date.now(),mealBreak:null}],locations:[],notes:''},{id:'shared_event',now:Date.now()});
  const audit=[], requests=[]; let releaseFirst; const firstGate=new Promise(resolve=>{releaseFirst=resolve;}); let actionCount=0;
  const fetcher=async(url,options={})=>{
@@ -94,10 +94,14 @@ test('shared mode queues a rapid create, assignment and stage change and keeps p
  const response=newRow.querySelector('[data-row-response]'); assert.equal(response.dataset.nextStage,'onscene'); const progressed=response.fire('click');
  assert.equal(newRow.querySelector('[data-row-response]').dataset.nextStage,'transporting');
  releaseFirst(); await Promise.all([create.done,assigned.done,progressed.done]);
+ for(let n=0;n<100 && event.calls[0]?.stage!=='onscene';n++) await new Promise(resolve=>setImmediate(resolve));
  assert.equal(event.calls[0].id,id); assert.equal(event.calls[0].stage,'onscene'); assert.equal(event.calls.length,1); assert.deepEqual(requests.map(r=>r.operation.type),['call.create','call.assign','call.progress']);
  await change(field(h,id,'patient.chiefComplaint'),'SHARED_ONLY_SYNTHETIC_DETAIL');
+ for(let n=0;n<100 && event.calls[0]?.patient.chiefComplaint!=='SHARED_ONLY_SYNTHETIC_DETAIL';n++) await new Promise(resolve=>setImmediate(resolve));
  assert.equal(event.calls[0].patient.chiefComplaint,'SHARED_ONLY_SYNTHETIC_DETAIL');
  assert.equal([...h.data.values()].some(v=>v.includes('SHARED_ONLY_SYNTHETIC_DETAIL')),false);
+ assert.ok(JSON.stringify(await h.offlineStore.list('test-dispatcher')).includes('SHARED_ONLY_SYNTHETIC_DETAIL'));
+ assert.equal((await h.offlineStore.list('other-user')).length,0);
 });
 
 

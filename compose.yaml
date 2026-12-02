@@ -1,0 +1,15 @@
+services:
+  dispatch:
+    build: .
+    environment:
+      APP_ORIGIN: ${APP_ORIGIN:?Set APP_ORIGIN to the HTTPS address for this app}
+      HOST: 0.0.0.0
+      PORT: 8080
+      DB_PATH: /data/dispatch.sqlite
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - dispatch-data:/data
+    restart: unless-stopped
+volumes:
+  dispatch-data:

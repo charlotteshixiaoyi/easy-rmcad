@@ -12,15 +12,65 @@
     let showClinicPatients = true;
     try { showClinicPatients = localStorage.getItem(clinicVisibilityKey) !== 'false'; } catch {}
     const localKey = 'ems-dispatch-training-workspace-v1';
+    const roleLabel = role => ({ supervisor: 'Manager', dispatcher: 'Dispatcher', viewer: 'Viewer' }[role] || 'Unknown');
     const timeFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
     const dateFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', year: 'numeric' });
     const when = n => n ? timeFormat.format(n) : 'Not recorded';
     const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
     let mode = 'loading', user = null, csrf = '', current = null, audit = [], eventList = [], training = { schemaVersion: 1, events: [], audit: {} };
-    let applying = false, busy = false, pendingRemote = null, boardTimer = null, selectedCallId = null, callFilter = 'open', query = '';
+    let applying = false, busy = false, boardTimer = null, selectedCallId = null, callFilter = 'open', query = '';
     let toastTimer, polling = false, trainingSaveFailed = false;
     const callHistory = new Map();
-    let confirmed = null, confirmedAudit = [], queue = [], draining = false, lastBoardPaint = null;
+    let queue = [], lastBoardPaint = null;
+    const offlineStore = window.dispatchOfflineStore || new window.DispatchStorage.IndexedStore();
+    const engines = new Map();
+    let activeEngine = null, syncView = null, localWrites = 0, localSaveFailed = false, notesBase = null;
+    const accountKey = account => account?.id || account?.username;
+    function localWrite(promise) {
+        localWrites++; if (mode === 'shared') setBusy(busy);
+        return promise.then(result => { localSaveFailed = false; return result; }, error => { localSaveFailed = true; notify('This device could not save your changes. Download a backup before closing. ' + error.message, true); throw error; }).finally(() => { localWrites--; if (mode === 'shared') setBusy(busy); });
+    }
+    function syncLabel() {
+        if (localSaveFailed) return 'Not saved on this device';
+        if (localWrites) return 'Saving on this device…';
+        if (!syncView) return user?.username || 'Sign in';
+        if (syncView.accessDenied) return 'Access changed · Local changes preserved';
+        if (syncView.authRequired) return 'Saved on this device · Sign in to sync';
+        if (syncView.status === 'offline') return 'Saved on this device · Offline';
+        const conflicts = queue.filter(entry => entry.status === 'conflict').length;
+        if (conflicts) return `Saved on this device · ${conflicts} ${conflicts === 1 ? 'change needs' : 'changes need'} review`;
+        const pending = queue.filter(entry => entry.status !== 'conflict').length;
+        if (!pending && Object.keys(syncView.drafts || {}).length) return 'Saved on this device · Draft waiting to sync';
+        return pending ? `Saved on this device · ${pending} waiting to sync` : 'All changes synced';
+    }
+    function makeEngine(eventId) {
+        const key = accountKey(user) + ':' + eventId;
+        if (engines.has(key)) { const existing = engines.get(key); existing.user = user; return existing; }
+        const owner = accountKey(user);
+        const instance = new window.DispatchSync.Engine({ store: offlineStore, user, eventId,
+            api: (path, options) => { if (accountKey(user) !== owner) return Promise.reject(Object.assign(Error('Sign in with the account that made these edits.'), { status: 401 })); return api(path, options); },
+            onError: error => { localSaveFailed = true; notify(error.message, true); },
+            onChange: view => {
+                if (activeEngine !== instance || accountKey(user) !== owner || mode !== 'shared' || (dialog.open && dialog.dataset.view === 'login')) return;
+                const switched = rowEventId !== view.event.id;
+                current = view.event; audit = view.audit; queue = view.queue; syncView = view;
+                applyCurrent();
+                if (switched) for (const [key, draft] of Object.entries(view.drafts)) {
+                    if (key === 'shift-notes') { $('shift-notes').value = draft.value; notesBase = draft.base; boardTimer = setTimeout(flushBoard, 650); }
+                    else fieldDrafts.set(key, draft);
+                }
+                rowErrors.clear();
+                for (const entry of queue.filter(item => item.status === 'conflict')) if (entry.operation.callId) rowErrors.set(entry.operation.callId, entry.error || 'This change needs review. Open Review changes above.');
+                renderCalls();
+            }
+        });
+        engines.set(key, instance); return instance;
+    }
+    async function rememberAccount(locked = false) {
+        if (!user) return;
+        await offlineStore.meta('profile:' + accountKey(user), { user, locked, lastEventId: current?.id });
+        await offlineStore.meta('last-profile', accountKey(user));
+    }
     const original = { saveBoard, renderBoard, renderVenueMap, renderVenueUnits, renderVenueInspector, renderTimestamps, updateStatus, cycleTeamStatus, moveTeam, deleteTeam, toggleMealBreak, setDispatchMode, setView, undoChange };
 
     Object.assign(statusNames, { dispatched: 'Dispatched', resource: 'Resource task', onscene: 'On scene', availableonscene: 'Available on scene', transportarrived: 'Transport arrived', break: 'Break', offduty: 'Off duty', roaming: 'Available' });
@@ -33,7 +83,8 @@
     strip.innerHTML = `<div class="event-picker"><label for="event-select">Event</label><select id="event-select" aria-label="Select event"><option>Loading events…</option></select><span id="event-caption"></span></div>
         <label class="year-filter">Year<select id="event-year" aria-label="Filter event year"><option value="all">All years</option></select></label>
         <div class="event-buttons"><button id="new-event" class="secondary-btn" type="button">New event</button><details id="event-menu" class="event-menu"><summary>Event tools</summary><div>
-        <button type="button" data-event-tool="edit">Event details</button><button type="button" data-event-tool="status" id="event-status-action">Close event</button><button type="button" data-event-tool="access" id="event-access-action" hidden>Manage access</button>
+        <button type="button" data-event-tool="edit" id="event-edit-action">Event details</button><button type="button" data-event-tool="status" id="event-status-action">Close event</button><button type="button" data-event-tool="access" id="event-access-action" hidden>Manage event access</button>
+        <button type="button" data-event-tool="users" id="manage-users-action" hidden>Manage users</button><button type="button" data-event-tool="password" id="change-password-action" hidden>Change password</button>
         <button type="button" data-event-tool="export">Download event backup</button><button type="button" data-event-tool="csv">Export calls as CSV</button><button type="button" data-event-tool="import" id="training-import-action">Restore training backup</button><button type="button" data-event-tool="example" id="training-example-action">New training example</button>
         <button type="button" data-event-tool="logout" id="signout-action" hidden>Sign out</button></div></details></div>
         <div id="connection-state" role="status" aria-live="polite">Checking connection…</div>`;
@@ -70,17 +121,17 @@
         clearTimeout(toastTimer); toast.textContent = message; toast.dataset.error = String(error); toast.hidden = false;
         toastTimer = setTimeout(() => { toast.hidden = true; }, error ? 14000 : 5000);
     }
-    function readonly() { return !!pendingRemote || !current || current.status === 'closed' || user?.role === 'viewer' || mode === 'loading'; }
+    function readonly() { return !current || current.status === 'closed' || user?.role === 'viewer' || mode === 'loading' || !!syncView?.accessDenied; }
     function setBusy(value) {
-        busy = value; content.inert = !!pendingRemote || user?.role === 'viewer' || !current || current.status === 'closed';
+        busy = value; content.inert = user?.role === 'viewer' || !current || current.status === 'closed' || !!syncView?.accessDenied;
         content.setAttribute('aria-busy', String(value));
-        $('new-call').disabled = readonly(); $('new-event').disabled = value || !!pendingRemote || user?.role === 'viewer' || mode === 'loading';
-        $('event-select').disabled = value || !!pendingRemote;
-        $('connection-state').textContent = pendingRemote ? 'Save unconfirmed' : value ? 'Saving…' : mode === 'shared' ? user?.username || 'Sign in' : trainingSaveFailed ? 'Not saved' : '';
+        $('new-call').disabled = readonly(); $('new-event').disabled = value || user?.role !== 'supervisor' || mode === 'loading';
+        $('event-select').disabled = value;
+        $('connection-state').textContent = mode === 'shared' ? syncLabel() : value ? 'Saving…' : trainingSaveFailed ? 'Not saved' : '';
         for (const id of ['save-indicator', 'dispatch-mode-save']) {
             const indicator = $(id); if (!indicator) continue;
-            const failed = !!pendingRemote || trainingSaveFailed;
-            indicator.textContent = pendingRemote ? 'Save unconfirmed. Retry when connected.' : trainingSaveFailed ? 'Changes not saved. Download an event backup.' : '';
+            const failed = localSaveFailed || trainingSaveFailed;
+            indicator.textContent = failed ? 'Changes not saved on this device. Download an event backup.' : '';
             indicator.dataset.error = String(failed); indicator.hidden = !failed;
         }
         for (const fieldset of dialog.querySelectorAll('fieldset')) fieldset.disabled = value || (fieldset.id === 'resource-checks' && (readonly() || !C.active(current?.calls.find(c => c.id === selectedCallId) || { stage: 'closed' })));
@@ -142,12 +193,21 @@
         $('event-caption').textContent = current ? `${current.date}: ${current.venueName || 'Venue not set'}${current.status === 'closed' ? ': Closed' : ''}` : user?.role === 'viewer' ? 'Ask a supervisor for event access.' : 'Create an event to begin.';
         $('event-status-action').textContent = current?.status === 'closed' ? 'Reopen event' : 'Close event';
         $('event-status-action').hidden = user?.role !== 'supervisor';
+        $('event-edit-action').hidden = user?.role !== 'supervisor';
         $('event-access-action').hidden = mode !== 'shared' || user?.role !== 'supervisor';
+        $('manage-users-action').hidden = mode !== 'shared' || user?.role !== 'supervisor';
+        $('change-password-action').hidden = mode !== 'shared' || !user;
         $('signout-action').hidden = mode !== 'shared';
         $('training-example-action').hidden = mode !== 'training'; $('training-import-action').hidden = mode !== 'training';
-        banner.innerHTML = mode === 'training' ? '<strong>Training</strong>' : mode === 'shared' ? `<strong>${esc(user?.role || 'Sign in')}</strong>${current?.status === 'closed' ? '<span>Event closed</span>' : ''}` : '';
+        banner.innerHTML = mode === 'training' ? '<strong>Training</strong>' : mode === 'shared' ? `<strong>${esc(user ? roleLabel(user.role) : 'Sign in')}</strong>${current?.status === 'closed' ? '<span>Event closed</span>' : ''}` : '';
         banner.hidden = !banner.textContent;
-        if (pendingRemote) banner.innerHTML = '<strong>Change not confirmed</strong><span>Keep this page open. Reconnect, then retry the save.</span><button type="button" id="retry-save" class="secondary-btn">Retry save</button>';
+        if (mode === 'shared' && syncView) {
+            const conflicts = queue.filter(entry => entry.status === 'conflict').length;
+            if (syncView.status === 'offline') banner.innerHTML += '<span>Offline. Keep working. Changes will sync when connected.</span><button type="button" id="retry-save" class="secondary-btn">Retry sync</button>';
+            if (syncView.authRequired) banner.innerHTML += '<span>Your changes are saved on this device.</span><button type="button" data-event-tool="signin" class="secondary-btn">Sign in to sync</button>';
+            if (conflicts) banner.innerHTML += `<button type="button" data-event-tool="conflicts" class="secondary-btn">Review ${conflicts} conflicting ${conflicts === 1 ? 'change' : 'changes'}</button>`;
+            banner.hidden = false;
+        }
         setBusy(busy);
     }
     function callBucket(c) { return C.active(c) ? 'open' : 'closed'; }
@@ -317,7 +377,9 @@
         refs.extra.setAttribute('aria-label', `More for call ${call.number}`); refs.resourcePanel.setAttribute('aria-label', `Resources for call ${call.number}`);
         refs.number.textContent = queue.some(e => e.operation.type === 'call.create' && e.operation.callId === call.id) ? 'New' : '#' + call.number;
         refs.number.setAttribute('aria-label', `Call ${call.number}`);
-        refs.save.textContent = queue.some(e => e.operation.callId === call.id) ? '…' : ''; refs.save.setAttribute('aria-label', refs.save.textContent ? 'Saving' : '');
+        const pendingCall = queue.filter(entry => entry.operation.callId === call.id);
+        refs.save.textContent = pendingCall.some(entry => entry.status === 'conflict') ? 'Review' : pendingCall.length ? 'Local' : '';
+        refs.save.setAttribute('aria-label', pendingCall.some(entry => entry.status === 'conflict') ? 'This change needs review' : pendingCall.length ? 'Saved on this device; waiting to sync' : '');
         const emsBox = refs.extra.querySelector('.more-ems-details');
         emsBox.hidden = !call.timestamps.emsRequested;
         if (call.timestamps.emsRequested && !refs.fields.has('ems.destination')) {
@@ -330,7 +392,7 @@
             input.setAttribute('aria-label', `${fieldLabels[path] || path.replace('patient.', '')} for call ${call.number}`);
             if (path === 'reporter') setChoices(input, options(C.REPORTERS, call.reporter), call.reporter);
             if (path === 'nature') setChoices(input, options(C.NATURES, call.nature), call.nature);
-            if (document.activeElement !== input && !draft?.dirty && !draft?.error) input.value = valueAt(call, path) ?? '';
+            if (document.activeElement !== input) input.value = draft?.dirty || draft?.error ? draft.value ?? input.value : valueAt(call, path) ?? '';
             input.disabled = !canEdit; input.title = path === 'patient.sex' ? call.patient.sex : String(valueAt(call, path) ?? '');
         }
         syncTeamOptions(refs.unit, 'Dispatch', '');
@@ -400,12 +462,12 @@
         const path = input.dataset.callField, key = fieldKey(call.id, path), draft = fieldDrafts.get(key) || { expected: valueAt(call, path), dirty: true };
         clearTimeout(fieldTimers.get(key)); fieldTimers.delete(key);
         const value = path === 'patient.age' ? input.value.trim() === '' ? '' : Number(input.value) : input.value.trim();
-        if (JSON.stringify(value) === JSON.stringify(draft.expected)) { fieldDrafts.delete(key); return Promise.resolve(true); }
+        if (JSON.stringify(value) === JSON.stringify(draft.expected)) { fieldDrafts.delete(key); if (mode === 'shared') void localWrite(activeEngine.draft(key, null)).catch(() => {}); return Promise.resolve(true); }
         const fields = [{ path, expected: draft.expected, value }];
         const expectedBefore = draft.expected;
-        draft.dirty = false; draft.expected = value; fieldDrafts.set(key, draft);
+        draft.dirty = false; draft.expected = value; draft.value = input.value; fieldDrafts.set(key, draft);
         const promise = execute({ type: 'call.patch', callId: call.id, data: { fields } });
-        return promise.then(ok => { if (!ok) { draft.error = true; draft.dirty = true; draft.expected = expectedBefore; } else if (!draft.dirty) fieldDrafts.delete(key); return ok; });
+        return promise.then(async ok => { if (!ok) { draft.error = true; draft.dirty = true; draft.expected = expectedBefore; } else if (!draft.dirty) fieldDrafts.delete(key); if (mode === 'shared') await localWrite(activeEngine.draft(key, ok && !draft.dirty ? null : draft)).catch(() => {}); return ok; });
     }
     function focusCallRow(id, path = 'location') {
         const call = rowCall(id); if (!call) return;
@@ -463,7 +525,7 @@
     }
     function openDialog(title, body, view, wide = false) {
         dialog.dataset.view = view; dialog.classList.toggle('wide-dialog', wide);
-        dialog.innerHTML = `<div class="dialog-heading"><h2 id="dialog-title">${esc(title)}</h2>${view === 'login' ? '' : '<button type="button" class="dialog-close" data-close-dialog aria-label="Close dialog">×</button>'}</div>${body}<p id="dialog-error" class="dialog-error" role="alert" hidden></p>`;
+        dialog.innerHTML = `<div class="dialog-heading"><h2 id="dialog-title">${esc(title)}</h2>${view === 'login' || (view === 'password' && user?.mustChangePassword) ? '' : '<button type="button" class="dialog-close" data-close-dialog aria-label="Close dialog">×</button>'}</div>${body}<p id="dialog-error" class="dialog-error" role="alert" hidden></p>`;
         if (!dialog.open) dialog.showModal();
         dialog.scrollTop = 0;
         dialog.querySelector('input:not([type="hidden"]),select,textarea,button')?.focus({ preventScroll: true });
@@ -514,7 +576,7 @@
         openDialog(title, `<form id="call-action-form" data-action="${type}" data-stage="${esc(stage || '')}" data-team-id="${esc(type === 'correct' ? '' : teamId)}"><fieldset class="stack-form">${fields}<div class="dialog-actions"><button type="button" class="secondary-btn" data-back-call>Back</button><button type="submit" class="${type === 'cancel' ? 'danger-btn' : 'primary-btn'}"${type === 'cancel' ? ' data-destructive' : ''}>${esc(title)}</button></div></fieldset></form>`, 'call-action');
     }
     function openEventForm(edit = false) {
-        if (busy || pendingRemote || user?.role === 'viewer') return;
+        if (busy || user?.role !== 'supervisor') return;
         const e = edit ? current : { name: '', date: today(), venueName: 'Bill Graham Civic Auditorium' }; if (!e) return;
         openDialog(edit ? 'Event details' : 'New event', `<form id="event-form" data-edit="${edit}"><fieldset><div class="form-grid"><label class="span-two">Event name<input name="name" required maxlength="100" value="${esc(e.name)}"></label><label>Date<input name="date" type="date" required value="${esc(e.date)}"></label><label>Venue<input name="venueName" list="event-venue-options" maxlength="100" value="${esc(e.venueName)}"><datalist id="event-venue-options"><option value="Bill Graham Civic Auditorium"></option></datalist></label>${[['callTime', 'Call time'], ['showTime', 'Show time'], ['showEndTime', 'Show end'], ['medicalEndTime', 'Medical end']].map(([key, label]) => `<label>${label}<input name="${key}" type="time" value="${esc(e[key] || '')}"></label>`).join('')}</div><div class="dialog-actions"><button type="button" class="secondary-btn" data-close-dialog>Cancel</button><button type="submit" class="primary-btn">${edit ? 'Save event details' : 'Create event'}</button></div></fieldset></form>`, 'event');
     }
@@ -523,107 +585,53 @@
         return { teams: [], locations: [], notes: '', handoffLog: [], venue, venueBoardPosts: venue ? [...defaultVenueBoardPosts] : [], pitSide: 'stage-left', additionalVenueLocations: [] };
     }
     async function switchEvent(id) {
-        if (busy || pendingRemote || !id) return;
+        if (busy || !id) return;
         if (boardTimer) await flushBoard();
         setBusy(true);
         try {
             if (mode === 'training') { current = C.clone(training.events.find(e => e.id === id)); audit = C.clone(training.audit[id] || []); }
-            else { const data = await api('events/' + encodeURIComponent(id)); current = C.normalizeEvent(data.event); audit = data.audit; }
-            if (mode === 'shared') acceptConfirmed({ event: current, audit });
+            else {
+                const instance = makeEngine(id), cached = await offlineStore.read(instance.key);
+                activeEngine = instance;
+                if (cached) await instance.open();
+                else await instance.open(await api('events/' + encodeURIComponent(id)));
+                void refreshSelected(instance);
+            }
             lastBoardPaint = null; selectedCallId = null; undoHistory.length = 0; updateUndoControls();
             if (dialog.open) dialog.close(); applyCurrent();
+            if (mode === 'shared') await rememberAccount();
         } catch (error) { notify(error.message, true); }
         finally { setBusy(false); renderAll(); }
     }
     async function refreshEventList() {
         if (mode === 'training') eventList = training.events;
-        else eventList = (await api('events')).events;
+        else {
+            const cached = await offlineStore.list(accountKey(user));
+            let remote;
+            try { remote = (await api('events')).events; }
+            catch (error) { if (!cached.length) throw error; }
+            const visible = remote || [];
+            eventList = [...visible];
+            for (const item of cached) if (!eventList.some(event => event.id === item.confirmed.id) && (!remote || item.isNew)) eventList.push(item.confirmed);
+        }
         renderEvents();
     }
-    async function completeRemote(request) {
+    async function refreshSelected(instance = activeEngine) {
+        if (!instance || accountKey(user) !== instance.userId) return;
         try {
-            const result = await api(request.path, { method: 'POST', body: JSON.stringify(request.body) });
-            current = C.normalizeEvent(result.event); audit = result.audit; pendingRemote = null; acceptConfirmed(result);
-            if (request.operation?.type !== 'board.replace') { undoHistory.length = 0; updateUndoControls(); }
-            await refreshEventList(); applyCurrent(); return true;
+            if (!instance.state.isNew) {
+                const snapshot = await api('events/' + encodeURIComponent(instance.eventId));
+                await instance.change(state => { state.accessDenied = false; state.authRequired = false; });
+                await instance.accept(snapshot);
+            }
+            await instance.sync();
         } catch (error) {
-            if (error.status === 409 && error.data.event) {
-                current = error.data.event; audit = error.data.audit; pendingRemote = null;
-                undoHistory.length = 0; updateUndoControls(); applyCurrent();
-                notify('Your change was not applied because another dispatcher updated this event. The current records are now shown. Review them and try again.', true);
-            } else if (error.status) {
-                current = request.previous; pendingRemote = null; if (current) applyCurrent();
-                if (error.status === 401) { current = null; audit = []; openLogin('Your session expired. Sign in again.'); }
-                else { dialogError(error.message); notify(error.message, true); }
-            } else {
-                pendingRemote = request;
-                notify('The save could not be confirmed. Keep this page open and use Retry save when connected.', true);
-                renderEvents();
-            }
-            return false;
+            if (error.status === 401) { instance.status = 'sign-in'; await instance.change(state => { state.authRequired = true; }); }
+            else if (error.status === 403 || error.status === 404) { instance.status = 'access-changed'; await instance.change(state => { state.accessDenied = true; }); }
+            else { instance.status = 'offline'; instance.emit(); }
         }
     }
-    function actionSignature(event, operation) {
-        if (operation.type === 'call.create') return event.status;
-        const call = event.calls.find(c => c.id === operation.callId); if (!call) return null;
-        if (operation.type === 'call.patch') return JSON.stringify(operation.data.fields.map(f => [f.path, valueAt(call, f.path)]));
-        if (operation.type === 'call.assign') return JSON.stringify([C.active(call), !!C.assigned(call).find(a => a.teamId === operation.data.teamId)]);
-        if (operation.type === 'call.resource.add') return C.active(call);
-        if (operation.type === 'call.resource.complete') { const task = (call.resourceTasks || []).find(t => t.id === operation.data.taskId); return JSON.stringify([C.active(call), task?.completedAt]); }
-        if (['call.progress', 'call.correctStage', 'call.release'].includes(operation.type)) {
-            const a = C.assigned(call).find(a => a.teamId === operation.data?.teamId) || C.assigned(call)[0];
-            return JSON.stringify([C.active(call), a?.teamId, a?.assignedAt, a?.stage, a?.releasedAt]);
-        }
-        return JSON.stringify([call.stage, call.timestamps.emsRequested, call.resources]);
-    }
-    function acceptConfirmed(data) { confirmed = C.normalizeEvent(data.event); confirmedAudit = C.clone(data.audit || []); }
-    function rebuildPending() {
-        current = C.clone(confirmed); audit = C.clone(confirmedAudit);
-        for (let i = 0; i < queue.length;) {
-            const entry = queue[i];
-            try {
-                const result = C.applyOperation(current, entry.operation, { now: Math.max(entry.at, current.updatedAt + 1), actor: user.username, role: user.role, newId: entry.operation.callId || entry.newId });
-                current = result.event; audit.push({ id: entry.requestId, ...result.audit, pending: true }); i++;
-            } catch (error) {
-                queue.splice(i, 1); entry.resolve(false); rowErrors.set(entry.operation.callId, error.message); notify(error.message, true);
-            }
-        }
-        setBusy(queue.length > 0); applyCurrent();
-    }
-    async function drainQueue() {
-        if (draining || pendingRemote || mode !== 'shared') return;
-        draining = true;
-        try {
-            while (queue.length && !pendingRemote) {
-                const entry = queue[0];
-                entry.body ||= { requestId: entry.requestId, revision: confirmed.revision, operation: entry.operation };
-                try {
-                    const result = await api(`events/${encodeURIComponent(confirmed.id)}/actions`, { method: 'POST', body: JSON.stringify(entry.body) });
-                    acceptConfirmed(result); queue.shift(); entry.resolve(true); rebuildPending();
-                } catch (error) {
-                    if (error.status === 409 && error.data?.event) {
-                        const safe = entry.operation.type.startsWith('call.') && entry.operation.type !== 'call.edit' && actionSignature(error.data.event, entry.operation) === entry.signature;
-                        acceptConfirmed(error.data);
-                        if (safe && ++entry.rebases <= 3) { entry.body = null; rebuildPending(); continue; }
-                        queue.shift(); entry.resolve(false);
-                        const message = entry.operation.type === 'call.patch' ? 'This field changed on another screen. Your text is still here. Press Esc in that field to load the saved value before editing again.' : 'This call changed on another screen. Review the current row before repeating that action.';
-                        rowErrors.set(entry.operation.callId, message); notify(message, true); rebuildPending();
-                    } else if (!error.status || error.status >= 500) {
-                        pendingRemote = entry; setBusy(true); renderEvents(); renderCalls();
-                        notify('Save not confirmed. Keep this page open and retry when connected.', true); break;
-                    } else if (error.status === 401) {
-                        for (const item of queue) item.resolve(false); queue = []; pendingRemote = null; confirmed = null; current = null; audit = []; user = null;
-                        openLogin('Your session expired. Sign in again.'); break;
-                    } else {
-                        if (error.status === 403) {
-                            try { const session = await api('session'); if (session.user) user = session.user; } catch {}
-                        }
-                        queue.shift(); entry.resolve(false); rowErrors.set(entry.operation.callId, error.message); notify(error.message, true); rebuildPending();
-                    }
-                }
-            }
-        } finally { draining = false; setBusy(queue.length > 0); renderAll(); }
-    }
+    async function drainQueue() { if (activeEngine) await activeEngine.sync(); }
     function execute(operation) {
         if (operation.type === 'call.resource.add' && rowCall(operation.callId) && supportingExclusions(rowCall(operation.callId)).has(operation.data?.teamId)) {
             showRowError(operation.callId, 'The dispatched unit cannot be added as a supporting resource for this call.'); return Promise.resolve(false);
@@ -654,50 +662,52 @@
         return Promise.all(saves).then(results => results.every(Boolean));
     }
     function executeOperation(operation) {
-        if (boardTimer && operation.type !== 'board.replace') void flushBoard();
-        if (readonly() && !(operation.type === 'event.reopen' && current && !pendingRemote && user?.role === 'supervisor')) { notify('This event is read-only or has an unconfirmed save.', true); return Promise.resolve(false); }
+        if (boardTimer && !['board.replace', 'board.patch', 'notes.update'].includes(operation.type)) void flushBoard();
+        if (readonly() && !(operation.type === 'event.reopen' && current && user?.role === 'supervisor')) { notify('This event is read-only.', true); return Promise.resolve(false); }
         if (operation.type === 'call.create' && !operation.callId) operation.callId = uid();
         if (operation.type === 'call.resource.add' && !operation.taskId) operation.taskId = uid();
+        if (mode === 'shared' && operation.type === 'board.replace') {
+            try { C.applyOperation(current, operation, { now: Date.now(), actor: user.username, role: user.role, newId: uid() }); }
+            catch (error) { notify(error.message, true); applyCurrent(); return Promise.resolve(false); }
+            const fields = window.DispatchSync.boardChanges(current.board, operation.data), saves = [];
+            if (current.board.notes !== operation.data.notes) saves.push(executeOperation({ type: 'notes.update', data: { update: window.DispatchNotes.edit(current.board, operation.data.notes) } }));
+            if (fields.length) saves.push(executeOperation({ type: 'board.patch', data: { fields } }));
+            return Promise.all(saves).then(results => results.every(Boolean));
+        }
         let result;
         const at = Math.max(Date.now(), (current.updatedAt || 0) + 1), newId = operation.callId || uid();
         try { result = C.applyOperation(current, operation, { now: at, actor: user.username, role: user.role, newId }); }
         catch (error) { showRowError(operation.callId, error.message); applyCurrent(); return Promise.resolve(false); }
         rowErrors.delete(operation.callId);
-        if (!['board.replace', 'call.patch', 'call.edit', 'call.resources', 'call.ems'].includes(operation.type)) { undoHistory.length = 0; updateUndoControls(); }
+        if (!['board.replace', 'board.patch', 'notes.update', 'call.patch', 'call.edit', 'call.resources', 'call.ems'].includes(operation.type)) { undoHistory.length = 0; updateUndoControls(); }
         if (mode === 'training') {
             current = result.event; audit.push({ id: uid(), ...result.audit }); saveTraining(); applyCurrent(); return Promise.resolve(true);
         }
-        if (!confirmed) { confirmed = C.clone(current); confirmedAudit = C.clone(audit); }
-        const signature = actionSignature(current, operation);
-        current = result.event;
-        let resolve;
-        const promise = new Promise(done => { resolve = done; });
-        const entry = { operation, signature, resolve, at, newId, requestId: uid(), rebases: 0, body: null, promise };
-        queue.push(entry); audit.push({ id: entry.requestId, ...result.audit, pending: true }); setBusy(true); applyCurrent();
-        void drainQueue(); return promise;
+        current = result.event; applyCurrent();
+        return localWrite(activeEngine.enqueue(operation)).catch(() => false);
     }
-    async function retryQueue() {
-        if (!pendingRemote || draining) return;
-        const request = pendingRemote; pendingRemote = null;
-        if (!queue.length && request.path) {
-            setBusy(true);
-            try { if (await completeRemote(request)) dialog.close(); }
-            finally { setBusy(false); renderAll(); }
-            return;
-        }
-        renderEvents(); await drainQueue();
-    }
+    async function retryQueue() { await refreshSelected(); }
 
     async function flushBoard() {
         if (!boardTimer) return true;
         clearTimeout(boardTimer); boardTimer = null;
         const b = JSON.parse(serializeBoard());
+        if (mode === 'shared' && notesBase) {
+            const base = notesBase; notesBase = null;
+            const saved = await executeOperation({ type: 'notes.update', data: { update: window.DispatchNotes.edit(base, b.notes) } });
+            if (saved) await localWrite(activeEngine.draft('shift-notes', null)).catch(() => {});
+            const fields = window.DispatchSync.boardChanges(current.board, b);
+            return fields.length ? executeOperation({ type: 'board.patch', data: { fields } }) : saved;
+        }
         return execute({ type: 'board.replace', data: b });
     }
     saveBoard = function () {
         if (applying || mode === 'loading' || !current) return;
         if (readonly()) { applyCurrent(); return; }
-        if (document.activeElement === $('shift-notes')) { clearTimeout(boardTimer); boardTimer = setTimeout(flushBoard, 650); return; }
+        if (document.activeElement === $('shift-notes')) {
+            if (mode === 'shared') { notesBase ||= C.clone(current.board); void localWrite(activeEngine.draft('shift-notes', { value: $('shift-notes').value, base: notesBase })).catch(() => {}); }
+            clearTimeout(boardTimer); boardTimer = setTimeout(flushBoard, 650); return;
+        }
         void execute({ type: 'board.replace', data: JSON.parse(serializeBoard()) });
     };
     renderBoard = function () { original.renderBoard(); decorateUnits(); renderAudit(); };
@@ -792,14 +802,33 @@
         saveTraining(); applyCurrent(); setView('venue');
     }
     function openLogin(message = '') {
+        rowEventId = null; rowCache.clear(); fieldDrafts.clear(); rowErrors.clear(); previousFilter = null;
         setBusy(false); current = null; audit = []; callHistory.clear(); content.inert = true; $('call-list').innerHTML = ''; printSheet.innerHTML = ''; $('event-select').innerHTML = '<option>Sign in to load events</option>';
         applying = true; teams = []; locations = []; handoffLog = []; savedNotes = ''; original.renderBoard(); original.renderVenueMap(); applying = false;
         openDialog('Sign in to dispatch', `<form id="login-form"><fieldset class="stack-form"><label>Username<input name="username" required autocomplete="username" maxlength="50"></label><label>Password<input name="password" type="password" required autocomplete="current-password" maxlength="256"></label><button type="submit" class="primary-btn">Sign in</button></fieldset></form>`, 'login');
         if (message) dialogError(message);
     }
     async function afterLogin() {
+        if (user?.mustChangePassword) { openPasswordForm(); return; }
+        if (activeEngine && activeEngine.userId !== accountKey(user)) { activeEngine = null; syncView = null; current = null; queue = []; fieldDrafts.clear(); }
+        await rememberAccount();
         await refreshEventList();
-        if (eventList.length) await switchEvent(eventList[0].id); else { current = null; audit = []; renderAll(); }
+        const preferred = current?.id;
+        if (eventList.length) await switchEvent(eventList.some(e => e.id === preferred) ? preferred : eventList[0].id); else { current = null; audit = []; renderAll(); }
+        await rememberAccount();
+        for (const event of eventList) if (event.id !== current?.id) void (async () => { const instance = makeEngine(event.id); try { await instance.open(await api('events/' + encodeURIComponent(event.id))); await instance.sync(); } catch {} })();
+    }
+    async function restoreCached(signIn = false) {
+        const key = await offlineStore.meta('last-profile'), profile = key && await offlineStore.meta('profile:' + key);
+        if (!profile || profile.locked || profile.user.mustChangePassword) return false;
+        const cached = await offlineStore.list(key); if (!cached.length) return false;
+        mode = 'shared'; user = profile.user; csrf = '';
+        eventList = cached.map(item => item.confirmed);
+        const selected = cached.find(item => item.confirmed.id === profile.lastEventId) || cached[0];
+        activeEngine = makeEngine(selected.confirmed.id); await activeEngine.open();
+        activeEngine.status = signIn ? 'sign-in' : 'offline';
+        if (signIn) await activeEngine.change(state => { state.authRequired = true; }); else activeEngine.emit();
+        setBusy(false); return true;
     }
     async function bootstrap() {
         content.inert = true;
@@ -817,8 +846,14 @@
             if (session.mode !== 'shared') throw new Error('The server returned an unexpected response.');
             mode = 'shared'; user = session.user; csrf = session.csrf || '';
             try { localStorage.setItem('ems-dispatch-shared-origin', '1'); } catch {}
-            if (session.authenticated) await afterLogin(); else openLogin();
+            if (session.authenticated) {
+                const profile = await offlineStore.meta('profile:' + accountKey(user));
+                if (profile?.locked) { try { await api('logout', { method: 'POST', body: '{}' }); } catch {} user = null; csrf = ''; openLogin(); }
+                else await afterLogin();
+            }
+            else if (!(await restoreCached(true))) openLogin(session.configured === false ? 'This workspace needs its first manager account. Contact the person hosting it to finish setup.' : '');
         } catch (error) {
+            try { if (await restoreCached()) return; } catch (storageError) { notify(storageError.message, true); }
             mode = 'loading';
             banner.innerHTML = '<strong>Connection unavailable</strong><span>Reload to reconnect to shared dispatch. You can also open the standalone training file for testing.</span>';
             $('connection-state').textContent = 'Shared connection unavailable'; notify(error.message, true);
@@ -832,10 +867,8 @@
     async function exportEvent() {
         if (!current) return;
         if (boardTimer) await flushBoard();
-        if (queue.length || pendingRemote) return notify('Wait for pending changes to save before exporting.', true);
-        let full = { event: current, audit };
-        if (mode === 'shared') full = await api(`events/${encodeURIComponent(current.id)}/export`);
-        download(`dispatch-event-${current.date}-${current.id.slice(0, 8)}.json`, { schemaVersion: 1, exportedAt: Date.now(), events: [full.event], audit: { [full.event.id]: full.audit } });
+        if (localWrites) return notify('Wait for this device to finish saving before exporting.', true);
+        download(`dispatch-event-${current.date}-${current.id.slice(0, 8)}.json`, { schemaVersion: 1, exportedAt: Date.now(), events: [current], audit: { [current.id]: audit }, ...(mode === 'shared' ? { pendingChanges: queue, confirmedEvent: activeEngine.state.confirmed, fieldDrafts: { ...activeEngine.state.drafts, ...Object.fromEntries(fieldDrafts), ...(notesBase ? { 'shift-notes': { base: notesBase, value: $('shift-notes').value } } : {}) }, userId: accountKey(user) } : {}) });
     }
     function exportCsv() {
         if (!current) return;
@@ -862,13 +895,44 @@
     async function accessDialog() {
         if (!current || mode !== 'shared' || user.role !== 'supervisor') return;
         const [accounts, grants] = await Promise.all([api('users'), api(`events/${encodeURIComponent(current.id)}/access`)]);
-        openDialog('Event access', `<form id="access-form"><fieldset class="stack-form">${accounts.users.filter(u => u.role !== 'supervisor').map(u => `<label class="checkbox-label"><input name="userIds" type="checkbox" value="${esc(u.id)}"${grants.userIds.includes(u.id) ? ' checked' : ''}>${esc(u.username)} <span class="detail-meta">${esc(u.role)}</span></label>`).join('') || '<p>No dispatcher or viewer accounts have been created yet.</p>'}<div class="dialog-actions"><button type="button" class="secondary-btn" data-close-dialog>Cancel</button><button type="submit" class="primary-btn">Save access</button></div></fieldset></form>`, 'access');
+        openDialog('Event access', `<p>Choose who can open ${esc(current.name)}. Managers can access every event.</p><form id="access-form"><fieldset class="stack-form">${accounts.users.filter(u => u.role !== 'supervisor' && u.active !== false).map(u => `<label class="checkbox-label"><input name="userIds" type="checkbox" value="${esc(u.id)}"${grants.userIds.includes(u.id) ? ' checked' : ''}>${esc(u.username)} <span class="detail-meta">${esc(roleLabel(u.role))}</span></label>`).join('') || '<p>Create dispatcher or viewer accounts in Manage users first.</p>'}<div class="dialog-actions"><button type="button" class="secondary-btn" data-close-dialog>Cancel</button><button type="submit" class="primary-btn">Save access</button></div></fieldset></form>`, 'access');
+    }
+    function reviewConflicts() {
+        const conflicts = queue.filter(entry => entry.status === 'conflict');
+        const official = activeEngine?.state.confirmed;
+        openDialog('Review saved changes', `<p>Your edits remain saved on this device. Choose which version to use. Other calls can keep syncing.</p>${conflicts.map(entry => {
+            const operation = entry.operation, call = official.calls.find(c => c.id === operation.callId);
+            const fields = operation.type === 'call.patch' ? operation.data.fields.map(field => `<div class="conflict-values"><strong>${esc(field.path.replace('patient.', ''))}</strong><p>Synced: ${esc(valueAt(call || {}, field.path))}</p><p>Your edit: ${esc(field.value)}</p></div>`).join('') : `<p>${esc(entry.error || 'The saved record changed.')}</p><p>Your pending action: ${esc(operation.type.replaceAll('.', ' '))}${operation.data?.stage ? ': ' + esc(C.STAGES[operation.data.stage] || operation.data.stage) : ''}</p>`;
+            return `<section class="conflict-entry"><h3>${call ? 'Call #' + call.number : operation.callId ? 'New call' : 'Unit board'}</h3>${fields}<div class="dialog-actions"><button type="button" class="secondary-btn" data-resolve-change="${esc(entry.requestId)}" data-keep-change="false">Use synced record</button>${user?.role === 'viewer' || syncView?.accessDenied ? '' : `<button type="button" class="primary-btn" data-resolve-change="${esc(entry.requestId)}" data-keep-change="true">${operation.type === 'call.patch' ? 'Keep my edit' : 'Retry after review'}</button>`}</div></section>`;
+        }).join('') || '<p>All conflicts have been reviewed.</p>'}`, 'conflicts', true);
+    }
+    function openPasswordForm() {
+        if (mode !== 'shared' || !user) return;
+        openDialog('Change password', `<p>${user.mustChangePassword ? 'Choose your own password before opening the workspace.' : 'Changing your password signs out your other sessions.'}</p><form id="password-form"><fieldset class="stack-form"><label>Current password<input name="currentPassword" type="password" required autocomplete="current-password" maxlength="256"></label><label>New password<input name="password" type="password" required autocomplete="new-password" minlength="12" maxlength="256"></label><label>Confirm new password<input name="confirmation" type="password" required autocomplete="new-password" minlength="12" maxlength="256"></label><div class="dialog-actions"><button type="submit" class="primary-btn">Save password</button></div></fieldset></form>`, 'password');
+    }
+    function showTemporaryPassword(result) {
+        openDialog('Temporary sign-in', `<p>Share these details directly with ${esc(result.user.username)}. They will need to choose a new password when they sign in.</p><div class="stack-form"><label>Username<input readonly value="${esc(result.user.username)}" autocomplete="off"></label><label>Temporary password<input readonly value="${esc(result.temporaryPassword)}" autocomplete="off" spellcheck="false"></label><p class="field-hint">The temporary password is shown only here. You can reset it again if needed.</p></div><div class="dialog-actions"><button type="button" class="primary-btn" data-users-back>Back to users</button></div>`, 'temporary-password');
+    }
+    async function manageUsers() {
+        if (mode !== 'shared' || user?.role !== 'supervisor') return;
+        const [accounts, history] = await Promise.all([api('users'), api('access-audit')]);
+        const names = ids => ids.map(id => accounts.users.find(u => u.id === id)?.username || 'Account').join(', ') || 'none';
+        const describe = entry => {
+            const d = entry.details, name = d.username || accounts.users.find(u => u.id === d.userId)?.username || 'Account';
+            if (entry.action === 'user.create') return `Created ${name} as ${roleLabel(d.role)}`;
+            if (entry.action === 'user.update') return `${name}: ${roleLabel(d.after.role)}, ${d.after.active ? 'active' : 'disabled'}`;
+            if (entry.action === 'user.password-reset') return `Reset password for ${name}`;
+            if (entry.action === 'user.password-change') return `${name} changed their password`;
+            if (entry.action === 'event.access') return `${eventList.find(e => e.id === d.eventId)?.name || 'Event'}: event access set for ${names(d.after)}`;
+            return `Set up manager ${name}`;
+        };
+        openDialog('Manage users', `<p>Managers manage accounts and all events. Dispatchers edit assigned events. Viewers can read assigned events. Choose event access from Event tools.</p>
+            <form id="new-user-form"><fieldset class="account-create form-grid"><label>Username<input name="username" required minlength="3" maxlength="50" autocomplete="off" pattern="[a-zA-Z0-9](?:[a-zA-Z0-9_.]|-){2,49}"></label><label>Role<select name="role">${['dispatcher', 'viewer', 'supervisor'].map(r => `<option value="${r}">${roleLabel(r)}</option>`).join('')}</select></label><button type="submit" class="primary-btn">Add user</button></fieldset></form>
+            <div class="account-list">${accounts.users.map(account => `<form class="account-row" data-account-id="${esc(account.id)}"><fieldset><h3>${esc(account.username)}${account.id === user.id ? ' (you)' : ''}</h3><div class="account-fields"><label>Role<select name="role"${account.id === user.id ? ' disabled' : ''}>${['supervisor', 'dispatcher', 'viewer'].map(r => `<option value="${r}"${account.role === r ? ' selected' : ''}>${roleLabel(r)}</option>`).join('')}</select></label><label>Status<select name="active"${account.id === user.id ? ' disabled' : ''}><option value="true"${account.active ? ' selected' : ''}>Active</option><option value="false"${!account.active ? ' selected' : ''}>Disabled</option></select></label>${account.id === user.id ? '' : `<button type="submit" class="secondary-btn">Save user</button><button type="button" class="text-btn" data-reset-user="${esc(account.id)}" data-reset-name="${esc(account.username)}">Reset password</button>`}</div></fieldset></form>`).join('')}</div>
+            <details class="account-history"><summary>Access history</summary><ol>${history.audit.map(entry => `<li><strong>${esc(entry.actor)}</strong>: ${esc(describe(entry))}<time>${esc(dateFormat.format(entry.at))} ${esc(when(entry.at))}</time></li>`).join('') || '<li>No access changes yet.</li>'}</ol></details>`, 'users', true);
     }
 
     $('new-call').addEventListener('click', e => e.detail > 1 ? undefined : openCallForm());
-    for (const type of ['click', 'beforeinput', 'dragstart', 'change']) content.addEventListener(type, e => {
-        if (pendingRemote) { e.preventDefault(); e.stopImmediatePropagation(); }
-    }, true);
     $('new-event').addEventListener('click', () => openEventForm());
     $('event-select').addEventListener('change', e => void switchEvent(e.target.value));
     $('event-year').addEventListener('change', renderEvents);
@@ -884,7 +948,7 @@
         if (target.dataset.openCall) { e.preventDefault(); openCall(target.dataset.openCall); }
         if (target.hasAttribute('data-new-call')) openCallForm();
         if (target.dataset.callFilter) { callFilter = target.dataset.callFilter; renderCalls(); }
-        if (target.id === 'retry-save' && pendingRemote && !draining) {
+        if (target.id === 'retry-save') {
             await retryQueue();
         }
         if (target.dataset.eventTool) {
@@ -894,6 +958,10 @@
                 if (action === 'edit') openEventForm(true);
                 if (action === 'status' && current && confirm(`${current.status === 'closed' ? 'Reopen' : 'Close'} this event?`)) await execute({ type: current.status === 'closed' ? 'event.reopen' : 'event.close' });
                 if (action === 'access') await accessDialog();
+                if (action === 'signin') openLogin('Sign in with the same account to sync your saved changes.');
+                if (action === 'conflicts') reviewConflicts();
+                if (action === 'users') await manageUsers();
+                if (action === 'password') openPasswordForm();
                 if (action === 'export') await exportEvent();
                 if (action === 'csv') exportCsv();
                 if (action === 'import' && mode === 'training') restoreInput.click();
@@ -902,8 +970,10 @@
                 }
                 if (action === 'logout' && mode === 'shared') {
                     if (boardTimer && !(await flushBoard())) return;
-                    if (pendingRemote) return notify('Confirm the pending save before signing out.', true);
-                    await api('logout', { method: 'POST', body: '{}' }); user = null; csrf = ''; eventList = []; openLogin(); renderEvents();
+                    if (localWrites) return notify('Wait for this device to finish saving before signing out.', true);
+                    await rememberAccount(true);
+                    try { await api('logout', { method: 'POST', body: '{}' }); } catch {}
+                    activeEngine = null; syncView = null; user = null; csrf = ''; eventList = []; queue = []; openLogin(); renderEvents();
                 }
             } catch (error) { notify(error.message, true); }
         }
@@ -915,11 +985,25 @@
     $('venue-canvas').addEventListener('keydown', e => {
         const pin = e.target.closest('.call-map-pin'); if (pin && ['Enter', ' '].includes(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); openCall(pin.dataset.openCall); }
     }, true);
-    dialog.addEventListener('cancel', e => { e.stopPropagation(); if (dialog.dataset.view === 'login' || busy) e.preventDefault(); });
+    dialog.addEventListener('cancel', e => { e.stopPropagation(); if (dialog.dataset.view === 'login' || (dialog.dataset.view === 'password' && user?.mustChangePassword) || busy) e.preventDefault(); });
     dialog.addEventListener('keydown', e => { e.stopPropagation(); });
     dialog.addEventListener('click', async e => {
         if (busy) return;
         const button = e.target.closest('button'); if (!button) return;
+        if (button.dataset.resolveChange) {
+            try { await localWrite(activeEngine.resolve(button.dataset.resolveChange, button.dataset.keepChange === 'true')); reviewConflicts(); }
+            catch (error) { dialogError(error.message); }
+            return;
+        }
+        if (button.hasAttribute('data-users-back')) { try { await manageUsers(); } catch (error) { dialogError(error.message); } return; }
+        if (button.dataset.resetUser) {
+            if (!confirm(`Reset ${button.dataset.resetName}'s password and sign out their active sessions?`)) return;
+            setBusy(true);
+            try { showTemporaryPassword(await api(`users/${encodeURIComponent(button.dataset.resetUser)}/password-reset`, { method: 'POST', body: '{}' })); }
+            catch (error) { dialogError(error.message); }
+            finally { setBusy(false); }
+            return;
+        }
         if (button.hasAttribute('data-close-dialog')) { dialog.close(); return; }
         if (button.hasAttribute('data-back-call')) { dialog.close(); openCall(selectedCallId); return; }
         const c = current?.calls.find(x => x.id === selectedCallId);
@@ -953,6 +1037,26 @@
                 setBusy(true);
                 try { const result = await api('login', { method: 'POST', body: JSON.stringify(fields) }); user = result.user; csrf = result.csrf; mode = 'shared'; dialog.close(); setBusy(false); await afterLogin(); }
                 finally { setBusy(false); }
+            } else if (form.id === 'password-form') {
+                if (fields.password !== fields.confirmation) return dialogError('The new passwords do not match.');
+                const required = !!user.mustChangePassword;
+                if (!required && queue.length) return dialogError('Confirm pending saves before changing your password.');
+                setBusy(true);
+                try {
+                    const result = await api('account/password', { method: 'POST', body: JSON.stringify({ currentPassword: fields.currentPassword, password: fields.password }) });
+                    user = result.user; csrf = result.csrf; dialog.close();
+                    if (required) await afterLogin();
+                    notify('Password changed.');
+                } finally { setBusy(false); }
+            } else if (form.id === 'new-user-form' || form.dataset.accountId) {
+                setBusy(true);
+                try {
+                    if (form.id === 'new-user-form') showTemporaryPassword(await api('users', { method: 'POST', body: JSON.stringify(fields) }));
+                    else {
+                        await api(`users/${encodeURIComponent(form.dataset.accountId)}`, { method: 'PATCH', body: JSON.stringify({ role: fields.role, active: fields.active === 'true' }) });
+                        await manageUsers(); notify('User access updated.');
+                    }
+                } finally { setBusy(false); }
             } else if (form.id === 'call-action-form') {
                 const type = form.dataset.action;
                 if (fields.resolution === '__other__') fields.resolution = fields.customReason || '';
@@ -967,9 +1071,12 @@
                     try {
                         if (mode === 'training') { current = C.createEvent(fields, blankBoard(fields.venueName), { id: uid(), now: Date.now() }); audit = [{ id: uid(), at: Date.now(), actor: user.username, type: 'event.create', message: 'Created event' }]; saveTraining(); }
                         else {
-                            const previous = current;
-                            const request = { path: 'events', body: { requestId: uid(), meta: fields, board: blankBoard(fields.venueName) }, previous };
-                            if (!(await completeRemote(request))) return;
+                            const board = blankBoard(fields.venueName);
+                            current = C.createEvent(fields, board, { id: uid(), now: Date.now() }); audit = [];
+                            activeEngine = makeEngine(current.id);
+                            await localWrite(activeEngine.open({ event: current, audit: [] }));
+                            await localWrite(activeEngine.create(current, fields, board));
+                            eventList.push(current); await rememberAccount();
                         }
                         undoHistory.length = 0; updateUndoControls(); dialog.close(); applyCurrent();
                     } finally { setBusy(false); }
@@ -991,21 +1098,26 @@
             current = C.normalizeEvent(backup.events[0]); audit = C.clone(training.audit[current.id]); saveTraining(); applyCurrent(); notify('Training backup restored.');
         } catch (error) { notify(error.message, true); }
     });
-    window.addEventListener('beforeunload', e => { if (boardTimer || pendingRemote || busy || [...fieldDrafts.values()].some(d => d.dirty)) { e.preventDefault(); e.returnValue = ''; } });
+    window.addEventListener('beforeunload', e => { if (boardTimer || localWrites || localSaveFailed) { e.preventDefault(); e.returnValue = ''; } });
     document.addEventListener('click', e => { if (!$('event-menu').contains(e.target)) $('event-menu').open = false; });
     setInterval(async () => {
-        if (mode !== 'shared' || !user || !current || busy || pendingRemote || boardTimer || polling || document.hidden || (dialog.open && dialog.dataset.view !== 'call')) return;
+        if (mode !== 'shared' || !user || busy || polling || document.hidden) return;
         polling = true;
         try {
-            const data = await api(`events/${encodeURIComponent(current.id)}`);
-            if (data.event.revision !== current.revision || data.audit.length !== audit.length) { acceptConfirmed(data); current = C.normalizeEvent(data.event); audit = data.audit; undoHistory.length = 0; updateUndoControls(); applyCurrent(); }
-            $('connection-state').textContent = `Shared: ${user.username}`;
-        } catch (error) {
-            $('connection-state').textContent = 'Shared: connection unavailable';
-            if (error.status === 401) { user = null; current = null; audit = []; openLogin('Your session expired. Sign in again.'); }
-            if (error.status === 404) { current = null; audit = []; await refreshEventList(); if (eventList.length) await switchEvent(eventList[0].id); else openLogin('Event access changed. Contact a supervisor.'); }
-        } finally { polling = false; }
+            const profile = await offlineStore.meta('profile:' + accountKey(user));
+            if (profile?.locked) { activeEngine = null; syncView = null; user = null; queue = []; eventList = []; openLogin(); renderEvents(); return; }
+            const session = await api('session');
+            if (!session.authenticated || accountKey(session.user) !== accountKey(user)) {
+                if (activeEngine) { activeEngine.status = 'sign-in'; await activeEngine.change(state => { state.authRequired = true; }); }
+                return;
+            }
+            user = session.user; csrf = session.csrf || '';
+            for (const instance of engines.values()) if (instance.userId === accountKey(user)) { instance.user = user; await refreshSelected(instance); }
+        } catch { if (activeEngine) { activeEngine.status = 'offline'; activeEngine.emit(); } }
+        finally { polling = false; }
     }, 3000);
+    window.addEventListener('online', () => { if (mode === 'shared') void (async () => { try { const session = await api('session'); if (session.authenticated && accountKey(session.user) === accountKey(user)) { user = session.user; csrf = session.csrf; for (const instance of engines.values()) if (instance.userId === accountKey(user)) { instance.user = user; await refreshSelected(instance); } } } catch {} })(); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && activeEngine) void activeEngine.reload(); });
     dock.addEventListener('focusin', e => {
         const row = e.target.closest('[data-call-id]');
         if (row) { selectedCallId = row.dataset.callId; for (const [id, refs] of rowCache) refs.row.classList.toggle('is-selected', id === selectedCallId); }
@@ -1014,7 +1126,7 @@
     dock.addEventListener('input', e => {
         const input = e.target; if (!input.dataset.callField) return;
         beginField(input); const key = fieldKey(input.dataset.callId, input.dataset.callField), draft = fieldDrafts.get(key);
-        if (draft) { draft.dirty = true; draft.error = false; }
+        if (draft) { draft.dirty = true; draft.error = false; draft.value = input.value; if (mode === 'shared') void localWrite(activeEngine.draft(key, draft)).catch(() => {}); }
         clearTimeout(fieldTimers.get(key)); fieldTimers.set(key, setTimeout(() => { void commitField(input); }, 700));
     });
     dock.addEventListener('focusout', e => {
@@ -1094,6 +1206,7 @@
             if (!draft?.dirty && !draft?.error) return;
             e.preventDefault(); e.stopPropagation();
             clearTimeout(fieldTimers.get(key)); fieldTimers.delete(key); fieldDrafts.delete(key); rowErrors.delete(call.id);
+            if (mode === 'shared') void localWrite(activeEngine.draft(key, null)).catch(() => {});
             input.value = valueAt(call, input.dataset.callField) ?? ''; renderCalls();
         } else if (e.key === 'Enter') {
             if (input.tagName.toLowerCase() === 'textarea' && input.dataset.callField !== 'location' && !e.ctrlKey && !e.metaKey) return;

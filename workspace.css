@@ -78,6 +78,22 @@
 .workspace-dialog .checkbox-label { display: flex; align-items: center; gap: 10px; }
 .checkbox-label input { width: 18px; height: 18px; accent-color: var(--button); flex-shrink: 0; }
 .stack-form { display: grid; gap: 18px; }
+.account-create { padding-bottom: 20px !important; border-bottom: 1px solid var(--line) !important; }
+.account-create button { justify-self: start; }
+.account-list { display: grid; gap: 18px; margin-top: 20px; }
+.account-row { padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+.account-row h3 { margin: 0 0 12px; font-size: 1rem; overflow-wrap: anywhere; }
+.account-fields { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; }
+.account-fields label { flex: 1 1 150px; }
+.account-fields button { min-height: 42px; }
+.account-history { margin-top: 20px; }
+.account-history summary { cursor: pointer; }
+.account-history ol { padding-left: 22px; }
+.account-history li { margin: 14px 0; overflow-wrap: anywhere; }
+.account-history time { display: block; color: var(--muted); font-size: .8125rem; margin-top: 4px; }
+.conflict-entry { margin-top: 20px; padding: 16px; border: 1px solid var(--line); border-radius: 7px; }
+.conflict-entry h3 { margin-top: 0; }
+.conflict-values p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .dialog-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; border-top: 1px solid var(--line); padding-top: 18px; margin-top: 24px; }
 .dialog-error { padding: 12px; border-radius: 5px; background: var(--danger-soft); color: var(--danger-text); font-size: .875rem; margin-bottom: 0; line-height: 1.5; }
 .call-detail-top { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; color: var(--muted); font-size: .875rem; }
