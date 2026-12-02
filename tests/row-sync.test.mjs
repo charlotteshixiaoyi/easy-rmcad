@@ -66,3 +66,14 @@ test('a concurrent edit to the same field is shown and the local draft stays ava
  await h.click('[data-keep-change="true"]');
  await until(()=>state().event.calls[0].location==='My unsaved location');
 });
+test('searching a choice preserves the original value for concurrent-edit checks',async()=>{
+ const {h,state,apply,requests}=await setup(undefined,true);
+ const row=h.document.querySelector('tr.dispatch-call-row'),input=row.querySelector('[data-search-choice="nature"]');
+ input.focus();await input.fire('focus').done;input.value='chest';await input.fire('input').done;
+ apply({type:'call.patch',callId:'existing_call',data:{fields:[{path:'nature',expected:'Unknown Medical',value:'Seizure'}]}},'other dispatcher');
+ await h.tick();await until(()=>row.querySelector('[data-call-field="nature"]').value==='Seizure');
+ assert.equal(input.value,'chest');await input.fire('keydown',{key:'Enter'}).done;
+ assert.equal(state().event.calls[0].nature,'Seizure');assert.equal(requests.length,0);
+ assert.equal(h.el('workspace-toast').hidden,false);assert.match(h.el('workspace-toast').textContent,/updated elsewhere/);
+ assert.equal(input.value,'Chest Pain');
+});

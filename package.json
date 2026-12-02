@@ -12,10 +12,11 @@
     "start:shared": "node --env-file-if-exists=.env server/start.mjs",
     "setup:manager": "node --env-file-if-exists=.env scripts/setup-manager.mjs",
     "test:access": "node --test tests/access-api.test.mjs tests/access-ui.test.mjs",
-    "test": "node tests/venue-state.test.mjs && node tests/dispatch-mode.test.mjs && node tests/appearance.test.mjs && node tests/map-labels.test.mjs && node --test tests/assignments-v3.test.mjs tests/interface-v3.test.mjs tests/interface-v4.test.mjs tests/interface-v5.test.mjs tests/interface-v6.test.mjs tests/clinic-arrival-fix.test.mjs tests/calls.test.mjs tests/workspace.test.mjs tests/quick-calls.test.mjs tests/row-sync.test.mjs tests/event-venue.test.mjs tests/toolbar.test.mjs tests/responsive.test.mjs && npm run test:access && npm run test:offline && npm run test:menu",
+    "test": "node tests/venue-state.test.mjs && node tests/dispatch-mode.test.mjs && node tests/appearance.test.mjs && node tests/map-labels.test.mjs && node --test tests/assignments-v3.test.mjs tests/interface-v3.test.mjs tests/interface-v4.test.mjs tests/interface-v5.test.mjs tests/interface-v6.test.mjs tests/clinic-arrival-fix.test.mjs tests/calls.test.mjs tests/workspace.test.mjs tests/quick-calls.test.mjs tests/row-sync.test.mjs tests/event-venue.test.mjs tests/toolbar.test.mjs tests/responsive.test.mjs && npm run test:access && npm run test:offline && npm run test:menu && npm run test:search",
     "build": "node scripts/build-browser.mjs && python3 scripts/build-static.py",
     "build:standalone": "node scripts/build-browser.mjs && python3 scripts/build-standalone.py",
     "test:offline": "node --test tests/offline-sync.test.mjs tests/offline-workspace.test.mjs tests/storage-persistence.test.mjs",
+    "test:search": "node --test tests/searchable-calls.test.mjs",
     "backup:database": "node --env-file-if-exists=.env scripts/backup-database.mjs",
     "test:menu": "node --test tests/show-menu.test.mjs"
   },

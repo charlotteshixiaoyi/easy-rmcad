@@ -19,7 +19,7 @@ test('only Main Medical arrival moves a responding team, and clearing keeps that
 });
 test('EMS arrival at another destination preserves the current map placement',async()=>{
  const h=await harness(),id=await fresh(h),before=event(h).board.teams[1];await dispatch(h,id);await row(h,id).querySelector('[data-row-ems]').fire('click').done;
- const p=await more(h,id);await change(p.querySelector('[data-call-field="ems.destination"]'),'Receiving hospital');for(let i=0;i<3;i++)await advance(h,id);
+ const p=panel(h,id,'ems');await change(p.querySelector('[data-call-field="ems.destination"]'),'Receiving hospital');for(let i=0;i<3;i++)await advance(h,id);
  const t=event(h).board.teams[1];assert.equal(t.zone,before.zone);assert.equal(t.location,before.location);assert.equal(t.status,'transportarrived');
 });
 test('call number is a plain first-column label and never opens details',async()=>{

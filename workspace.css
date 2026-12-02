@@ -398,7 +398,7 @@
 .unit-response-item strong { color: var(--team-work-ink); }
 .unit-response-item span { flex: 1; font-size: .875rem; }
 .unit-response-item button { font-size: .875rem; padding: 7px; }
-.more-ems-details h3, .call-resource-row h3 { margin: 0 0 12px; font-size: 1rem; }
+.call-resource-row h3 { margin: 0 0 12px; font-size: 1rem; }
 .ems-inline-fields { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; max-width: 1000px; }
 .ems-inline-fields label, .resource-task-form label { display: grid; gap: 7px; color: var(--muted); font-size: .875rem; }
 .ems-inline-fields input, .resource-task-form input, .resource-task-form select { border-color: var(--line) !important; background-color: var(--surface) !important; }
@@ -465,8 +465,8 @@
 .has-workspace #call-dock #new-call { padding-inline: 12px; }
 .call-console-toolbar { gap: 10px; padding: 10px 12px; }
 .call-console .call-filters { gap: 5px; border: 0; overflow: visible; }
-.call-table-scroll { width: 100%; max-height: 65vh; overflow-x: clip; overflow-y: auto; scrollbar-gutter: stable; }
-.dispatch-call-table { table-layout: fixed; width: 100%; min-width: 0; max-width: 100%; font-size: .875rem; }
+.call-table-scroll { width: 100%; max-height: 65vh; overflow-x: auto; overflow-y: auto; scrollbar-gutter: stable; }
+.dispatch-call-table { table-layout: fixed; width: 100%; min-width: 1380px; max-width: 100%; font-size: .875rem; }
 /* Reserve space for the four actions; share the remaining width across fields. */
 .call-id-col { width: 46px; }
 .call-age-col { width: 42px; }
@@ -481,7 +481,7 @@
 .call-outcome-col { width: calc(13% - 51.22px); }
 .dispatch-call-table :is(th,td) { min-width: 0; padding: 6px 4px; vertical-align: top; overflow-wrap: anywhere; }
 .dispatch-call-table thead th { font-size: .875rem; line-height: 1.4; white-space: normal; }
-.dispatch-call-row > th { position: static; padding-left: 7px; }
+.dispatch-call-row > th { position: sticky; left: 0; padding-left: 7px; background: var(--call-row-bg, var(--surface)); }
 .dispatch-call-row.is-selected > th { padding-left: 4px; }
 .call-identity { gap: 4px; margin-bottom: 6px; flex-wrap: wrap; }
 .has-workspace select, .has-workspace #call-dock select, .has-workspace #workspace-dialog select {
@@ -520,7 +520,6 @@
 .has-workspace #call-dock .response-button { width: 100%; margin-top: 8px; }
 .call-row-actions { display: flex; flex-flow: row nowrap; align-items: center; gap: 4px; }
 .has-workspace #call-dock .call-row-actions button { flex: 0 0 auto; width: auto; min-height: 34px; padding: 5px 3px; white-space: nowrap; }
-.ems-activation-status { color: var(--danger-text); font-size: .875rem; font-weight: 650; line-height: 1.4; padding: 3px 0; white-space: nowrap; }
 .call-extra-row > td, .call-resource-row > td { padding: 14px; }
 .call-extra-tools { display: flex; flex-wrap: wrap; gap: 8px; }
 .resource-task-form { grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; gap: 12px; align-items: end; max-width: 1050px; }
@@ -577,19 +576,23 @@
 }
 .has-workspace #call-dock .call-row-actions button { min-height: 30px; padding: 4px 3px; }
 .call-id-col { width: 48px; }
-.call-age-col { width: 40px; }
-.call-sex-col { width: 40px; }
-.call-unit-col { width: 84px; }
-.call-response-col { width: 220px; }
-.call-actions-col { width: 244px; }
-.call-reporter-col { width: calc(18% - 121.68px); }
-.call-location-col { width: calc(20% - 135.2px); }
-.call-info-col { width: calc(26% - 175.76px); }
-.call-nature-col { width: calc(18% - 121.68px); }
-.call-outcome-col { width: calc(18% - 121.68px); }
-.dispatch-call-row { height: 38px; }
-.dispatch-call-table :is(th,td) { padding: 4px; vertical-align: top; }
-.dispatch-call-table thead th { padding-block: 6px; }
+.call-age-col { width: 44px; }
+.call-sex-col { width: 44px; }
+.call-unit-col { width: 128px; }
+.call-response-col { width: 224px; }
+.call-actions-col { width: 260px; }
+.call-reporter-col { width: calc(15% - 112.2px); }
+.call-location-col { width: calc(18% - 134.64px); }
+.call-info-col { width: calc(23% - 172.04px); }
+.call-nature-col { width: calc(22% - 164.56px); }
+.call-outcome-col { width: calc(22% - 164.56px); }
+.dispatch-call-row { height: 52px; --call-row-bg: var(--surface); }
+.dispatch-call-table :is(th,td) { padding: 7px 6px; vertical-align: middle; }
+.dispatch-call-table thead th { padding-block: 9px; font-size: .8125rem; font-weight: 650; border-bottom-color: var(--line-strong); }
+.dispatch-call-row:hover, .dispatch-call-row:focus-within, .dispatch-call-row.is-selected {
+    --call-row-bg: color-mix(in srgb, var(--surface) 93%, var(--accent));
+    background: var(--call-row-bg);
+}
 .has-workspace #call-dock select, .has-workspace #workspace-dialog select {
     min-height: 30px; height: 30px; padding: 3px 18px 3px 4px; background-position: right 4px center;
     font-size: .875rem; line-height: 1.35; text-overflow: ellipsis;
@@ -602,17 +605,50 @@
     min-height: 30px; height: 30px; padding: 4px 12px 4px 4px; resize: vertical;
     background-size: 10px 10px; background-position: right 1px bottom 1px;
 }
-.row-team-identifiers { padding: 4px 0; gap: 3px; }
-.primary-team-identifier { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.has-workspace #call-dock .dispatch-call-table :is(input,select,textarea) { min-height: 34px; height: 34px; border-color: var(--line); }
+.has-workspace #call-dock .dispatch-call-table :is(input,select,textarea):hover { border-color: var(--line-strong); }
+.has-workspace #call-dock .dispatch-call-table :is(input,select,textarea):focus { border-color: var(--accent); background-color: var(--surface); }
+.has-workspace #call-dock .row-unit { padding-left: 2px; padding-right: 10px; background-size: 6px 4px; background-position: right 2px center; font-size: .8125rem; }
+.row-team-identifiers { padding: 0; gap: 3px; }
+.primary-team-identifier { white-space: normal; overflow-wrap: anywhere; }
 .assigned-team-identifier { font-size: .875rem; line-height: 1.35; }
 .row-save { display: inline; margin-left: 2px; }
 .has-workspace #call-dock .call-number { display: inline; }
 .row-reporter-cell select { margin-top: 0; }
-.response-inline { display: flex; align-items: center; flex-flow: row nowrap; gap: 5px; min-height: 30px; }
-.response-status { display: flex; flex: 1 1 auto; min-width: 0; align-items: baseline; flex-wrap: nowrap; gap: 4px; }
-.response-status .row-stage { white-space: nowrap; font-weight: 550; line-height: 1.35; }
-.row-elapsed { font-size: .8125rem; }
-.has-workspace #call-dock .response-button { flex: 0 0 auto; width: auto; margin: 0; padding: 4px 5px; }
+.response-inline { display: flex; align-items: center; flex-flow: row wrap; gap: 6px 8px; min-height: 34px; }
+.response-status { display: flex; flex: 0 1 104px; min-width: 0; flex-direction: column; align-items: flex-start; gap: 3px; }
+.response-status .row-stage {
+    box-sizing: border-box; max-width: 100%; width: fit-content; padding: 2px 6px; border-radius: 4px;
+    background: var(--team-work-soft, var(--soft-surface)); white-space: normal; overflow-wrap: anywhere;
+    font-weight: 600; line-height: 1.35;
+}
+.row-elapsed { padding-left: 6px; color: var(--muted); font-size: .75rem; }
+.row-elapsed::before { content: 'Elapsed '; }
+.row-elapsed::after { content: none; }
+.dispatch-call-row[data-stage="pending"] .response-status .row-stage { background: var(--warning-soft); color: var(--warning-text); }
+.has-workspace #call-dock .response-button {
+    flex: 0 0 auto; width: auto; min-height: 34px; margin: 0; padding: 6px 9px;
+    border-color: var(--team-work, var(--accent)); background: var(--team-work-soft, var(--accent-soft));
+    color: var(--team-work-ink, var(--accent)); font-weight: 650;
+}
+.has-workspace #call-dock .response-button:not(:disabled):hover {
+    border-color: var(--team-work, var(--accent));
+    background: color-mix(in srgb, var(--team-work-soft, var(--accent-soft)) 80%, var(--team-work, var(--accent)));
+}
+.call-row-actions { gap: 4px; }
+.has-workspace #call-dock .call-row-actions button { min-height: 34px; padding: 6px 4px; }
+.has-workspace #call-dock .call-row-actions :is(.row-resource-button,.row-more-button) { border-color: transparent; background: transparent; color: var(--muted); }
+.has-workspace #call-dock .call-row-actions :is(.row-resource-button,.row-more-button):not(:disabled):hover { border-color: var(--line); background: var(--soft-surface); color: var(--ink); }
+.has-workspace #call-dock .call-row-actions button[aria-expanded="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.has-workspace #call-dock .call-row-actions .row-resource-button[data-requested="true"] { background: var(--danger-soft); color: var(--danger-text); }
+.has-workspace #call-dock .row-ems-button { border-color: var(--line); color: var(--danger-text); }
+.has-workspace #call-dock .row-ems-button:not(:disabled):hover { background: var(--danger-soft); border-color: var(--danger); }
+.has-workspace #call-dock .call-row-actions .row-ems-button[data-activated="true"] { border-color: var(--danger); background: var(--danger-soft); color: var(--danger-text); }
+.has-workspace #call-dock .row-close-button { margin-left: 2px; border-color: var(--line); }
+@media screen and (min-width: 1001px) {
+    .dispatch-call-table :is(th,td):is(:nth-child(6),:nth-child(11)) { border-left: 1px solid var(--line); }
+    .dispatch-call-row .call-row-actions { padding-left: 2px; }
+}
 .call-view-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .clinic-patient-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: .875rem; white-space: nowrap; cursor: pointer; }
 .clinic-patient-toggle input { width: 16px; height: 16px; margin: 0; accent-color: var(--medical); }
@@ -627,13 +663,19 @@
     background: color-mix(in srgb, var(--soft-surface) 90%, var(--accent-soft));
 }
 .call-extra-row > td, .call-resource-row > td { padding: 6px 8px; border-left: 3px solid var(--line-strong); }
-.dispatch-call-row[data-expanded="true"] { background: var(--accent-soft); }
+.dispatch-call-row[data-expanded="true"] { --call-row-bg: var(--accent-soft); background: var(--call-row-bg); }
 .call-extra-tools { gap: 5px; margin-top: 0; }
-.more-ems-details:not([hidden]) { margin-bottom: 6px; }
 .ems-inline-fields { display: flex; align-items: center; gap: 10px; max-width: none; }
 .ems-inline-fields label { display: flex; flex: 1 1 0; min-width: 0; align-items: center; gap: 6px; font-size: .875rem; }
 .ems-inline-fields label > span { flex: 0 0 auto; white-space: nowrap; }
 .ems-inline-fields :is(input,textarea) { flex: 1 1 0; min-width: 0; }
+.call-ems-row { background: var(--soft-surface); }
+.call-ems-row > td { padding: 12px 16px; border-left: 3px solid var(--danger); }
+.ems-details-heading { margin: 0 0 8px; color: var(--danger-text); font-size: .8125rem; font-weight: 650; }
+.call-ems-row .ems-inline-fields { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); align-items: start; gap: 16px; }
+.call-ems-row .ems-inline-fields label { flex-direction: column; align-items: stretch; gap: 5px; color: var(--muted); font-size: .8125rem; }
+.call-ems-row .ems-inline-fields label > span { white-space: normal; }
+.call-ems-row .ems-inline-fields :is(input,textarea) { flex: 0 0 auto; }
 .resource-task-form { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; align-items: center; gap: 6px; max-width: 100%; }
 .resource-choice { display: flex; align-items: center; gap: 5px; min-width: 0; }
 .resource-choice > select { flex: 1 1 0; min-width: 0; }
@@ -671,6 +713,7 @@
 
 /* The same rows become labeled cards as the available viewport gets narrower. */
 @media screen and (max-width: 1000px) {
+    .has-workspace .roster-scroll { position: relative; max-width: 100%; }
     .has-workspace .wrap {
         box-sizing: border-box; width: 100%;
         padding-left: max(12px, env(safe-area-inset-left));
@@ -706,7 +749,7 @@
     .dispatch-call-row.is-selected { border-color: var(--accent); }
     .dispatch-call-row > :is(th,td) { display: block; min-width: 0; padding: 0; border: 0; text-align: left; }
     .dispatch-call-row > th, .dispatch-call-row.is-selected > th, .dispatch-call-row[data-expanded="true"] > th {
-        display: flex; align-items: baseline; gap: 8px; grid-column: 1 / -1;
+        position: static; display: flex; align-items: baseline; gap: 8px; grid-column: 1 / -1;
         padding: 0 0 10px; border: 0; border-bottom: 1px solid var(--line);
     }
     .dispatch-call-row > :is(th,td)::before {
@@ -720,12 +763,13 @@
     .has-workspace #call-dock .response-button { margin-top: 0; }
     .call-row-actions { flex-wrap: wrap; gap: 8px; }
     .has-workspace #call-dock .call-row-actions button { flex: 1 1 auto; }
-    .call-extra-row, .call-resource-row, .call-row-alert, .empty-call-table { display: block; }
-    .call-extra-row > td, .call-resource-row > td, .call-row-alert > td, .empty-call-table > td {
+    .call-extra-row, .call-resource-row, .call-ems-row, .call-row-alert, .empty-call-table { display: block; }
+    .call-extra-row > td, .call-resource-row > td, .call-ems-row > td, .call-row-alert > td, .empty-call-table > td {
         display: block; width: 100%; box-sizing: border-box;
     }
-    .call-extra-row, .call-resource-row, .call-row-alert { margin: -12px 0 12px; }
-    .call-extra-row > td, .call-resource-row > td { padding: 12px; }
+    .call-extra-row, .call-resource-row, .call-ems-row, .call-row-alert { margin: -12px 0 12px; }
+    .call-extra-row > td, .call-resource-row > td, .call-ems-row > td { padding: 12px; }
+    .call-ems-row .ems-inline-fields { grid-template-columns: minmax(0,1fr); gap: 12px; }
     .ems-inline-fields { flex-wrap: wrap; align-items: stretch; }
     .ems-inline-fields label { flex: 1 1 200px; flex-direction: column; align-items: stretch; }
     .ems-inline-fields label > span { white-space: normal; }
@@ -787,6 +831,7 @@
     .response-status .row-stage { white-space: normal; }
     .has-workspace #call-dock .call-row-actions { flex-wrap: wrap; gap: 6px; }
     .has-workspace #call-dock :is(input:not([type="checkbox"]),select,textarea),
+    .has-workspace #call-dock .dispatch-call-table :is(input,select,textarea),
     .has-workspace #call-dock #call-search,
     .has-workspace #workspace-dialog :is(input:not([type="checkbox"]),select,textarea) {
         min-height: 44px; height: auto; font-size: 1rem; padding-block: 10px;
@@ -889,4 +934,32 @@
     .has-workspace #call-dock .call-search-field { flex-basis: 100%; }
     .has-workspace #call-dock .call-view-controls { gap: 12px; }
     .has-workspace #call-dock .call-console-actions { width: 100%; }
+}
+
+/* Searchable call choices use a shared popup outside the table's scroll area. */
+.searchable-select { position: relative; width: 100%; min-width: 0; }
+.has-workspace #call-dock input.search-choice-input { padding-right: 28px; text-overflow: ellipsis; }
+.has-workspace #call-dock .search-choice-toggle {
+    position: absolute; right: 2px; top: 2px; bottom: 2px; width: 24px; min-height: 0;
+    padding: 0; border: 0; background: transparent; color: var(--muted); line-height: 1;
+}
+.has-workspace #call-dock .search-choice-toggle:not(:disabled):hover { background: var(--soft-surface); color: var(--accent); }
+.has-workspace #call-dock .search-choice-input[aria-expanded="true"] { border-color: var(--accent); }
+.call-choice-popup {
+    position: fixed; z-index: 100; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain;
+    margin: 0; padding: 4px; border: 1px solid var(--line-strong); border-radius: 6px;
+    background: var(--surface); color: var(--ink); box-shadow: 0 8px 24px var(--popup-shadow);
+    font: 400 .875rem/1.4 var(--font-ui);
+}
+.call-choice-popup ul { list-style: none; padding: 0; margin: 0; }
+.call-choice-popup [role="option"] {
+    box-sizing: border-box; min-height: 38px; padding: 9px 10px; border-radius: 3px;
+    white-space: normal; overflow-wrap: anywhere; cursor: pointer;
+}
+.call-choice-popup [role="option"]:hover { background: var(--soft-surface); }
+.call-choice-popup [role="option"].is-active { background: var(--accent-soft); color: var(--accent); outline: 1px solid var(--accent); outline-offset: -1px; }
+.choice-empty { margin: 0; padding: 12px 10px; color: var(--muted); }
+@media screen and (max-width: 1000px) {
+    .call-choice-popup { font-size: 1rem; }
+    .call-choice-popup [role="option"] { min-height: 44px; padding-block: 11px; }
 }

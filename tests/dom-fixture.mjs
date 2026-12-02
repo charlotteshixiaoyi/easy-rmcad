@@ -22,6 +22,7 @@ export class Element {
  }
  setAttribute(name,value) { this.attributes[name]=String(value); }
  getAttribute(name) { return this.attributes[name]??null; }
+ removeAttribute(name) { delete this.attributes[name]; }
  get id(){return this.getAttribute('id')||'';} set id(v){this.setAttribute('id',v);}
  get className(){return this.getAttribute('class')||'';} set className(v){this.setAttribute('class',v);}
  get value(){ if(this._value!==undefined)return this._value; if(this.tagName==='select'){ const options=this.querySelectorAll('option');return (options.find(x=>x.getAttribute('selected')!==null)||options[0])?.value||''; } return this.getAttribute('value')||''; }

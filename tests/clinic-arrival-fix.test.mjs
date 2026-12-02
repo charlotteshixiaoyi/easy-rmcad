@@ -6,7 +6,7 @@ import { harness } from './row-harness.mjs';
 const C=createRequire(import.meta.url)('../dispatch-core.js');
 const event=h=>h.training.events[0];
 const row=(h,id)=>h.document.querySelector('tr.dispatch-call-row[data-call-id="'+id+'"]');
-const panel=(h,id)=>h.document.querySelector('tr.call-extra-row[data-call-id="'+id+'"]');
+const panel=(h,id)=>h.document.querySelector('tr.call-ems-row[data-call-id="'+id+'"]');
 const change=async(n,v)=>{n.value=v;await n.fire('change').done;};
 async function setup(){const h=await harness();await h.click('#new-call');const id=event(h).calls.at(-1).id;await change(row(h,id).querySelector('[data-unit-select]'),'t_training_2');return{h,id};}
 const advance=async(h,id)=>row(h,id).querySelector('[data-row-response]').fire('click').done;

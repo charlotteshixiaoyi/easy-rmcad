@@ -62,8 +62,9 @@ test('EMS details appear only after activation and outcome edits never close a c
  await change(row(h,id).querySelector('[data-call-field="resolution"]'),'Discharged (Self)'); assert.equal(event(h).calls.at(-1).stage,'dispatched'); assert.equal(event(h).calls.at(-1).assignments[0].releasedAt,null);
  for(let n=0;n<3;n++) await advance(h,id); assert.equal(event(h).calls.at(-1).treatmentLocation,'Main Medical'); assert.equal(h.el('workspace-dialog').open,undefined);
  await row(h,id).querySelector('[data-row-ems]').fire('click').done; assert.ok(!h.el('workspace-dialog').open);
- for (const [key,value] of Object.entries({destination:'City Medical',agency:'City Fire',unitIdentifier:'Engine 12'})) await change(more.querySelector('[data-call-field="ems.'+key+'"]'),value);
- assert.equal(more.querySelector('[data-call-field="ems.unitIdentifier"]').value,'Engine 12');
+ const ems=panel(h,id,'ems');
+ for (const [key,value] of Object.entries({destination:'City Medical',agency:'City Fire',unitIdentifier:'Engine 12'})) await change(ems.querySelector('[data-call-field="ems.'+key+'"]'),value);
+ assert.equal(ems.querySelector('[data-call-field="ems.unitIdentifier"]').value,'Engine 12');
  await more.querySelector('[data-row-tool="print"]').fire('click').done;
  assert.match(h.el('dispatch-print-sheet').textContent,/City Fire.*Engine 12/); assert.match(h.el('dispatch-print-sheet').textContent,/Assignments and response history/); assert.match(h.el('dispatch-print-sheet').textContent,/\d{4}-\d{2}-\d{2}T/);
 });

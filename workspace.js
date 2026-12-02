@@ -6,7 +6,7 @@
     const $ = id => document.getElementById(id);
     const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const uid = () => crypto.randomUUID ? crypto.randomUUID() : 'id_' + Date.now().toString(36) + Math.random().toString(36).slice(2);
-    const OUTCOMES = ['Discharged (Self)', 'No Medical Merit', 'Refusal of Care', 'UTL / GOA', 'Transported to Main Medical', 'Transferred to EMS'];
+    const OUTCOMES = ['Discharged (Self)', 'No Medical Merit', 'Refusal of Care', 'UTL / GOA', 'Transferred to EMS'];
     const CANCELLATION_REASONS = ['Cancelled by reporting party', 'Duplicate call', 'Unable to locate', 'No patient found', 'Dispatched in error'];
     const DEFAULT_VENUES = ['Bill Graham Civic Auditorium', 'Fox Theater', 'Greek Theatre', 'Shoreline', 'Civic Center Plaza'];
     const venueKey = value => String(value || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('en-US');
@@ -292,7 +292,7 @@
         if (mode === 'shared') { try { await refreshEventList(); } catch {} }
     }
     function callBucket(c) { return C.active(c) ? 'open' : 'closed'; }
-    const rowCache = new Map(), expandedCalls = new Set(), expandedResources = new Set(), fieldDrafts = new Map(), rowErrors = new Map(), fieldTimers = new Map(), pressedResponses = new WeakMap();
+    const rowCache = new Map(), expandedCalls = new Set(), expandedResources = new Set(), expandedEMS = new Set(), fieldDrafts = new Map(), rowErrors = new Map(), fieldTimers = new Map(), pressedResponses = new WeakMap();
     let rowEventId = null, previousFilter = null;
     const valueAt = (call, path) => { const keys = path.split('.'); return keys.length === 2 ? call[keys[0]]?.[keys[1]] ?? '' : call[path]; };
     const rowCall = id => current?.calls.find(c => c.id === id);
@@ -304,6 +304,119 @@
         if (select.dataset.options !== html) { select.innerHTML = html; select.dataset.options = html; }
         select.value = value;
     }
+    const searchableSelects = new WeakMap();
+    let activeChoice = null, choiceItems = [], choiceIndex = -1;
+    const choicePopup = document.createElement('div'); choicePopup.className = 'call-choice-popup'; choicePopup.hidden = true;
+    choicePopup.innerHTML = '<ul id="call-choice-list" role="listbox"></ul><p class="choice-empty" hidden>No matches. Try a different word.</p><span id="call-choice-status" class="sr-only" role="status" aria-live="polite"></span>';
+    document.body.append(choicePopup);
+    const choiceList = choicePopup.querySelector('ul');
+    const choiceLabel = select => [...select.querySelectorAll('option')].find(option => option.value === select.value)?.textContent || select.title || '';
+    const choiceWords = value => String(value).toLocaleLowerCase('en-US').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(/\s+/).filter(Boolean);
+    function closeChoice(preserveDraft = false) {
+        if (!activeChoice) return;
+        const widget = activeChoice; activeChoice = null;
+        if (!preserveDraft && widget.field) {
+            const key = fieldKey(widget.field.dataset.callId, widget.field.dataset.callField), draft = fieldDrafts.get(key);
+            if (draft && !draft.dirty && !draft.error) fieldDrafts.delete(key);
+        }
+        widget.input.value = choiceLabel(widget.select); widget.input.placeholder = 'Type to search';
+        widget.input.setAttribute('aria-expanded', 'false'); widget.input.removeAttribute('aria-activedescendant');
+        choicePopup.hidden = true; choiceItems = []; choiceIndex = -1;
+    }
+    function positionChoice() {
+        if (!activeChoice) return;
+        const rect = activeChoice.input.getBoundingClientRect(), viewport = window.visualViewport;
+        const left = viewport?.offsetLeft || 0, top = viewport?.offsetTop || 0;
+        const width = viewport?.width || window.innerWidth, bottom = top + (viewport?.height || window.innerHeight);
+        if (!rect.width || rect.bottom < top || rect.top > bottom || rect.right < left || rect.left > left + width) { closeChoice(); return; }
+        const popupWidth = Math.min(Math.max(rect.width, 310), width - 24);
+        const below = bottom - rect.bottom - 12, above = rect.top - top - 12, upwards = below < 180 && above > below;
+        choicePopup.style.width = popupWidth + 'px';
+        choicePopup.style.left = Math.max(left + 12, Math.min(rect.left, left + width - popupWidth - 12)) + 'px';
+        choicePopup.style.maxHeight = Math.max(48, Math.min(320, upwards ? above : below)) + 'px';
+        choicePopup.style.top = (upwards ? Math.max(top + 12, rect.top - 6 - choicePopup.getBoundingClientRect().height) : rect.bottom + 6) + 'px';
+    }
+    function highlightChoice(index, scroll = true) {
+        choiceIndex = index;
+        const options = [...choiceList.querySelectorAll('[role="option"]')];
+        for (const [i, option] of options.entries()) {
+            option.classList.toggle('is-active', i === index); option.setAttribute('aria-selected', String(i === index));
+        }
+        if (options[index]) {
+            activeChoice.input.setAttribute('aria-activedescendant', options[index].id);
+            if (scroll) options[index].scrollIntoView({ block: 'nearest' });
+        } else activeChoice.input.removeAttribute('aria-activedescendant');
+    }
+    function filterChoices(query) {
+        if (!activeChoice) return;
+        const words = choiceWords(query);
+        choiceItems = [...activeChoice.select.querySelectorAll('option')].filter(option => !option.disabled && !option.hidden).map(option => ({ value: option.value, label: option.value === '' ? 'Clear outcome' : option.textContent })).filter(option => words.every(word => choiceWords(option.label).join(' ').includes(word)));
+        choiceList.innerHTML = choiceItems.map((option, index) => `<li id="call-choice-${index}" role="option" data-choice-index="${index}" aria-selected="false">${esc(option.label)}</li>`).join('');
+        choicePopup.querySelector('.choice-empty').hidden = !!choiceItems.length;
+        choicePopup.querySelector('[role="status"]').textContent = choiceItems.length ? `${choiceItems.length} ${choiceItems.length === 1 ? 'choice' : 'choices'} available` : 'No matching choices';
+        const selected = query ? 0 : choiceItems.findIndex(option => option.value === activeChoice.select.value);
+        highlightChoice(choiceItems.length ? Math.max(0, selected) : -1, false);
+        positionChoice();
+        if (choiceIndex >= 0) choiceList.querySelectorAll('[role="option"]')[choiceIndex]?.scrollIntoView({ block: 'nearest' });
+    }
+    function openChoice(widget, query = '') {
+        if (widget.select.disabled) return;
+        if (activeChoice && activeChoice !== widget) closeChoice();
+        if (widget.field) beginField(widget.field);
+        activeChoice = widget; widget.input.value = query; widget.input.placeholder = 'Type to search';
+        widget.input.setAttribute('aria-expanded', 'true');
+        choiceList.setAttribute('aria-label', widget.select.getAttribute('aria-label') || 'Choices');
+        choicePopup.hidden = false; filterChoices(query);
+    }
+    async function chooseChoice(index) {
+        const widget = activeChoice, item = choiceItems[index];
+        if (!widget || !item || widget.select.disabled || readonly()) return;
+        closeChoice(true); widget.select.value = item.value;
+        if (widget.select.dataset.callField) await commitField(widget.select);
+        else await changeOutcome(widget.select);
+        renderCalls();
+    }
+    function syncSearchChoice(select) {
+        let widget = searchableSelects.get(select);
+        if (!widget) {
+            const host = document.createElement('div'); host.className = 'searchable-select';
+            host.innerHTML = `<input class="search-choice-input" data-search-choice="${esc(select.dataset.callField || 'resolution')}" type="text" role="combobox" aria-haspopup="listbox" aria-autocomplete="list" aria-expanded="false" aria-controls="call-choice-list" autocomplete="off" spellcheck="false" placeholder="Type to search"><button class="search-choice-toggle" type="button" tabindex="-1" aria-label="Show choices"><span aria-hidden="true">⌄</span></button>`;
+            select.parentElement.insertBefore(host, select); host.append(select); select.hidden = true; select.setAttribute('aria-hidden', 'true'); select.setAttribute('tabindex', '-1');
+            const field = select.dataset.callField ? select : rowCache.get(select.closest('[data-call-id]').dataset.callId)?.fields.get('resolution');
+            widget = { host, select, field, input: host.querySelector('input'), toggle: host.querySelector('button') }; searchableSelects.set(select, widget);
+            const w = widget;
+            w.input.addEventListener('focus', () => openChoice(w));
+            w.input.addEventListener('click', () => { if (activeChoice !== w) openChoice(w); });
+            w.input.addEventListener('input', () => activeChoice === w ? filterChoices(w.input.value) : openChoice(w, w.input.value));
+            w.input.addEventListener('blur', () => { if (activeChoice === w) closeChoice(); });
+            w.toggle.addEventListener('mousedown', event => event.preventDefault());
+            w.toggle.addEventListener('click', () => { if (activeChoice === w) closeChoice(); else { w.input.focus(); if (activeChoice !== w) openChoice(w); } });
+            w.input.addEventListener('keydown', event => {
+                if (event.isComposing) return;
+                if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                    event.preventDefault(); event.stopPropagation();
+                    if (activeChoice !== w) openChoice(w);
+                    else if (choiceItems.length) highlightChoice(Math.max(0, Math.min(choiceItems.length - 1, choiceIndex + (event.key === 'ArrowDown' ? 1 : -1))));
+                } else if (event.key === 'Enter') {
+                    event.preventDefault(); event.stopPropagation();
+                    if (activeChoice !== w) openChoice(w); else return chooseChoice(choiceIndex);
+                } else if (event.key === 'Escape' && activeChoice === w) { event.preventDefault(); event.stopPropagation(); closeChoice(); }
+                else if (event.key === 'Tab' && activeChoice === w) closeChoice();
+            });
+        }
+        widget.input.disabled = select.disabled; widget.toggle.disabled = select.disabled;
+        widget.input.setAttribute('aria-label', select.getAttribute('aria-label') || 'Choose value');
+        widget.toggle.setAttribute('aria-label', 'Show choices: ' + (select.getAttribute('aria-label') || 'Choose value'));
+        widget.input.title = select.title || choiceLabel(select);
+        if (activeChoice !== widget) widget.input.value = choiceLabel(select);
+        else if (select.disabled) closeChoice();
+    }
+    choicePopup.addEventListener('mousedown', event => event.preventDefault());
+    choicePopup.addEventListener('click', event => { const option = event.target.closest('[data-choice-index]'); if (option) return chooseChoice(Number(option.dataset.choiceIndex)); });
+    document.addEventListener('pointerdown', event => { if (activeChoice && !activeChoice.host.contains(event.target) && !choicePopup.contains(event.target)) closeChoice(); });
+    document.addEventListener('scroll', event => { if (activeChoice && !choicePopup.contains(event.target)) positionChoice(); }, true);
+    window.addEventListener('resize', positionChoice);
+    window.visualViewport?.addEventListener('resize', positionChoice);
     const TEAM_COLOR_SYMBOLS = { green: '🟢', red: '🔴', amber: '🟠', blue: '🔵' };
     const teamOptionsCache = new WeakMap();
     function colorTeam(node, teamId) {
@@ -360,6 +473,7 @@
             if (since && C.active(call)) refs.elapsed.textContent = elapsedResponse(since, now);
             refs.elapsed.dataset.teamId = first?.teamId || '';
             refs.elapsed.title = first ? `Elapsed in this response stage for first assigned team ${first.name}` : 'Waiting since this call was created';
+            refs.elapsed.setAttribute('aria-label', `Elapsed ${refs.elapsed.textContent} in ${refs.stage.textContent} for call ${call.number}`);
         }
     }
     function createCallRow(call) {
@@ -374,11 +488,16 @@
             <td><textarea class="row-complaint long-text" data-call-field="patient.chiefComplaint" rows="1" maxlength="500"></textarea></td>
             <td><select data-call-field="nature"></select></td>
             <td><select data-outcome-select aria-label="Outcome / resolution"></select><div class="custom-outcome" hidden><textarea class="long-text" data-call-field="resolution" rows="1" maxlength="200" aria-label="Other outcome / resolution"></textarea></div></td>
-            <td><div class="call-row-actions"><button type="button" class="row-ems-button" data-row-ems>911</button><span class="ems-activation-status" role="status" aria-label="911 activated" hidden>911 ✓</span><button type="button" class="row-resource-button" data-row-resources aria-expanded="false">Resources</button><button type="button" class="row-more-button" data-row-more aria-expanded="false">More</button><button type="button" class="row-close-button" data-row-close>Close</button></div></td>`;
+            <td><div class="call-row-actions"><button type="button" class="row-ems-button" data-row-ems aria-expanded="false">911</button><button type="button" class="row-resource-button" data-row-resources aria-expanded="false">Resources</button><button type="button" class="row-more-button" data-row-more aria-expanded="false">More</button><button type="button" class="row-close-button" data-row-close>Close</button></div></td>`;
         const alert = document.createElement('tr'); alert.className = 'call-row-alert'; alert.dataset.callId = call.id; alert.hidden = true; alert.innerHTML = '<td colspan="11" role="alert"></td>';
+        const emsPanel = document.createElement('tr'); emsPanel.className = 'call-ems-row'; emsPanel.dataset.callId = call.id; emsPanel.hidden = true;
+        emsPanel.id = `call-${call.id}-ems`;
+        emsPanel.innerHTML = '<td colspan="11"><p class="ems-details-heading">EMS response details</p><div class="ems-details"></div></td>';
         const extra = document.createElement('tr'); extra.className = 'call-extra-row'; extra.dataset.callId = call.id; extra.hidden = true;
-        extra.innerHTML = '<td colspan="11"><div class="more-ems-details" hidden></div><div class="call-extra-tools"><button type="button" class="text-btn" data-row-tool="history">Activity history</button><button type="button" class="text-btn" data-row-tool="correct">Correct response status</button><button type="button" class="text-btn" data-row-tool="print">Print call record</button><button type="button" class="text-btn danger-text" data-row-tool="cancel">Cancel call</button><button type="button" class="text-btn" data-row-tool="reopen">Reopen call</button></div></td>';
+        extra.id = `call-${call.id}-details`;
+        extra.innerHTML = '<td colspan="11"><div class="call-extra-tools"><button type="button" class="text-btn" data-row-tool="history">Activity history</button><button type="button" class="text-btn" data-row-tool="correct">Correct response status</button><button type="button" class="text-btn" data-row-tool="print">Print call record</button><button type="button" class="text-btn danger-text" data-row-tool="cancel">Cancel call</button><button type="button" class="text-btn" data-row-tool="reopen">Reopen call</button></div></td>';
         const resourcePanel = document.createElement('tr'); resourcePanel.className = 'call-resource-row'; resourcePanel.dataset.callId = call.id; resourcePanel.hidden = true;
+        resourcePanel.id = `call-${call.id}-resources`;
         resourcePanel.innerHTML = `<td colspan="11"><form class="resource-task-form" aria-label="Resource assignment"><div class="resource-choice"><select name="resource" data-resource-needed required aria-label="Select resource"><option value="">Select resource</option>${options(['Additional unit', ...C.RESOURCES], '')}<option value="__other__">Other</option></select><label class="other-resource-field" hidden><span class="sr-only">Other resource</span><textarea class="long-text" name="otherResource" data-other-resource maxlength="100" rows="1"></textarea></label></div><select name="teamId" data-resource-team required aria-label="Select unit"></select><button type="submit" class="primary-btn" data-resource-add>Assign unit</button></form><p class="resource-legacy" hidden></p><ul class="resource-task-list"></ul><details class="row-unit-management"><summary>Response units</summary><div class="unit-response-list"></div></details></td>`;
         for (const [index, cell] of [...row.querySelectorAll('th,td')].entries()) {
             cell.dataset.label = callColumnLabels[index];
@@ -387,14 +506,17 @@
                 if (!field.hasAttribute('aria-label')) field.setAttribute('aria-label', callColumnLabels[index]);
             }
         }
-        for (const panel of [alert, extra, resourcePanel]) {
+        for (const panel of [alert, emsPanel, extra, resourcePanel]) {
             panel.setAttribute('role', 'row');
             panel.querySelector('td').setAttribute('role', 'cell');
         }
         const fields = new Map([...row.querySelectorAll('[data-call-field]')].map(n => [n.dataset.callField, n]));
-        const refs = { row, extra, resourcePanel, alert, fields, unit: row.querySelector('[data-unit-select]'), response: row.querySelector('[data-row-response]'), number: row.querySelector('.call-number'), stage: row.querySelector('.row-stage'), status: row.querySelector('.response-status'), elapsed: row.querySelector('.row-elapsed'), separator: row.querySelector('.response-separator'), save: row.querySelector('.row-save'), ems: row.querySelector('[data-row-ems]'), emsStatus: row.querySelector('.ems-activation-status'), outcomeSelect: row.querySelector('[data-outcome-select]'), resources: row.querySelector('[data-row-resources]'), more: row.querySelector('[data-row-more]'), close: row.querySelector('[data-row-close]'), teamLabels: new Map(), unitRows: new Map(), taskRows: new Map() };
+        const refs = { row, extra, resourcePanel, emsPanel, alert, fields, unit: row.querySelector('[data-unit-select]'), response: row.querySelector('[data-row-response]'), number: row.querySelector('.call-number'), stage: row.querySelector('.row-stage'), status: row.querySelector('.response-status'), elapsed: row.querySelector('.row-elapsed'), separator: row.querySelector('.response-separator'), save: row.querySelector('.row-save'), ems: row.querySelector('[data-row-ems]'), outcomeSelect: row.querySelector('[data-outcome-select]'), resources: row.querySelector('[data-row-resources]'), more: row.querySelector('[data-row-more]'), close: row.querySelector('[data-row-close]'), teamLabels: new Map(), unitRows: new Map(), taskRows: new Map() };
+        refs.more.setAttribute('aria-controls', extra.id);
+        refs.resources.setAttribute('aria-controls', resourcePanel.id);
+        refs.ems.setAttribute('aria-controls', emsPanel.id);
         for (const [path, input] of fields) registerCallField(input, call.id, path);
-        rowCache.set(call.id, refs); $('call-list').append(row, alert, resourcePanel, extra); return refs;
+        rowCache.set(call.id, refs); $('call-list').append(row, alert, emsPanel, resourcePanel, extra); return refs;
     }
     function registerCallField(input, callId, path) { input.dataset.callId = callId; input.id = `call-${callId}-${path.replaceAll('.', '-')}`; }
     function updateAssignedTeamLabels(call, refs) {
@@ -454,14 +576,15 @@
         const canEdit = !readonly(), live = C.active(call), first = unitForRow(call), clinic = inClinicCare(call);
         refs.row.dataset.stage = clinic ? 'cliniccare' : live ? first?.stage || call.stage : call.stage;
         refs.row.classList.toggle('is-selected', call.id === selectedCallId);
-        refs.row.dataset.expanded = String(expandedCalls.has(call.id) || expandedResources.has(call.id));
+        refs.row.dataset.expanded = String(expandedCalls.has(call.id) || expandedResources.has(call.id) || expandedEMS.has(call.id));
         refs.extra.setAttribute('aria-label', `More for call ${call.number}`); refs.resourcePanel.setAttribute('aria-label', `Resources for call ${call.number}`);
+        refs.emsPanel.setAttribute('aria-label', `EMS response details for call ${call.number}`);
         refs.number.textContent = queue.some(e => e.operation.type === 'call.create' && e.operation.callId === call.id) ? 'New' : '#' + call.number;
         refs.number.setAttribute('aria-label', `Call ${call.number}`);
         const pendingCall = queue.filter(entry => entry.operation.callId === call.id);
         refs.save.textContent = pendingCall.some(entry => entry.status === 'conflict') ? 'Review' : pendingCall.length ? 'Local' : '';
         refs.save.setAttribute('aria-label', pendingCall.some(entry => entry.status === 'conflict') ? 'This change needs review' : pendingCall.length ? 'Saved on this device; waiting to sync' : '');
-        const emsBox = refs.extra.querySelector('.more-ems-details');
+        const emsBox = refs.emsPanel.querySelector('.ems-details');
         emsBox.hidden = !call.timestamps.emsRequested;
         if (call.timestamps.emsRequested && !refs.fields.has('ems.destination')) {
             emsBox.innerHTML = '<div class="ems-inline-fields" aria-label="EMS details"><label><span>Transport destination</span><textarea class="long-text" data-call-field="ems.destination" maxlength="100" rows="1"></textarea></label><label><span>EMS agency</span><input data-call-field="ems.agency" maxlength="100"></label><label><span>Responding apparatus/unit</span><input data-call-field="ems.unitIdentifier" maxlength="100"></label></div>';
@@ -472,26 +595,34 @@
             const draft = fieldDrafts.get(fieldKey(call.id, path));
             input.setAttribute('aria-label', `${fieldLabels[path] || path.replace('patient.', '')} for call ${call.number}`);
             if (path === 'reporter') setChoices(input, options(C.REPORTERS, call.reporter), call.reporter);
-            if (path === 'nature') setChoices(input, options(C.NATURES, call.nature), call.nature);
+            if (path === 'nature') setChoices(input, (C.NATURES.includes(call.nature) ? '' : `<option value="${esc(call.nature)}" disabled hidden>${esc(call.nature)}</option>`) + options(C.NATURES, call.nature), call.nature);
             if (document.activeElement !== input) input.value = draft?.dirty || draft?.error ? draft.value ?? input.value : valueAt(call, path) ?? '';
             input.disabled = !canEdit; input.title = path === 'patient.sex' ? call.patient.sex : String(valueAt(call, path) ?? '');
         }
-        syncTeamOptions(refs.unit, 'Dispatch', '');
+        syncTeamOptions(refs.unit, 'Assign', '');
         refs.unit.hidden = call.assignments.length > 0;
         refs.unit.disabled = !canEdit || !live || call.assignments.length > 0; refs.unit.setAttribute('aria-label', `Dispatch a team to call ${call.number}`);
         colorTeam(refs.unit, first?.teamId);
         updateAssignedTeamLabels(call, refs); updateOutcome(call, refs);
+        for (const select of [refs.fields.get('reporter'), refs.fields.get('nature'), refs.outcomeSelect]) syncSearchChoice(select);
         const next = first ? nextResponse(first.stage) : null;
         refs.stage.textContent = clinic ? 'In clinic care' : live && !first ? call.stage === 'pending' ? 'Pending' : 'Unassigned' : first?.stage === 'arrived' && live ? isClinicDestination(first.destination || arrivalDestination(call)) ? 'At clinic' : 'Arrived' : C.STAGES[live ? first?.stage || call.stage : call.stage];
         refs.stage.title = clinic ? 'Patient remains at Main Medical under clinic staff care' : first?.stage === 'arrived' ? 'Arrived at ' + (first.destination || C.effectiveDestination(call)) : refs.stage.textContent;
         colorTeam(refs.status, first?.teamId); if (clinic) refs.status.dataset.teamColor = 'blue';
         refs.response.hidden = !live || !next; refs.response.textContent = next?.[1] || ''; refs.response.dataset.nextStage = next?.[0] || ''; refs.response.dataset.teamId = first?.teamId || ''; refs.response.disabled = !canEdit;
         colorTeam(refs.response, first?.teamId);
-        refs.ems.hidden = !!call.timestamps.emsRequested; refs.ems.disabled = !canEdit || !live; refs.ems.setAttribute('aria-label', `Record 911 or SF Fire activation for call ${call.number}`);
-        refs.emsStatus.hidden = !call.timestamps.emsRequested; refs.emsStatus.title = '911 or SF Fire dispatch contacted';
+        refs.response.setAttribute('aria-label', `${next?.[1] || 'Response'}${first ? ' for unit ' + first.name : ''} on call ${call.number}`);
+        const emsActivated = !!call.timestamps.emsRequested, emsExpanded = emsActivated && expandedEMS.has(call.id);
+        refs.ems.textContent = emsActivated ? '911 ✓' : '911'; refs.ems.dataset.activated = String(emsActivated);
+        refs.ems.disabled = !emsActivated && (!canEdit || !live);
+        refs.ems.setAttribute('aria-expanded', String(emsExpanded));
+        refs.ems.setAttribute('aria-label', emsActivated ? `${emsExpanded ? 'Hide' : 'Show'} EMS details for call ${call.number}; 911 activated` : `Record 911 or SF Fire activation for call ${call.number} and show EMS details`);
+        refs.ems.title = emsActivated ? `911 activated. Click to ${emsExpanded ? 'hide' : 'show'} EMS details.` : 'Record 911 activation and show EMS details';
+        refs.emsPanel.hidden = !emsExpanded || refs.row.hidden;
         const taskCount = C.activeTasks(call).length;
         refs.resources.textContent = 'Resources'; refs.resources.title = `${taskCount} active supporting tasks`; refs.resources.setAttribute('aria-label', `Resources for call ${call.number} (${taskCount} active)`); refs.resources.dataset.requested = String(!!taskCount); refs.resources.setAttribute('aria-expanded', String(expandedResources.has(call.id)));
         refs.more.setAttribute('aria-expanded', String(expandedCalls.has(call.id)));
+        refs.more.setAttribute('aria-label', `More options for call ${call.number}`);
         refs.close.textContent = live ? 'Close' : 'Reopen'; refs.close.disabled = !canEdit; refs.close.setAttribute('aria-label', `${live ? 'Close' : 'Reopen'} call ${call.number}`);
         refs.alert.hidden = !rowErrors.has(call.id); refs.alert.querySelector('td').textContent = rowErrors.get(call.id) || '';
         refs.extra.hidden = !expandedCalls.has(call.id) || refs.row.hidden; refs.resourcePanel.hidden = !expandedResources.has(call.id) || refs.row.hidden;
@@ -504,7 +635,8 @@
     }
 
     function renderCalls() {
-        if (rowEventId !== current?.id) { rowEventId = current?.id; $('call-list').innerHTML = ''; rowCache.clear(); expandedCalls.clear(); expandedResources.clear(); fieldDrafts.clear(); rowErrors.clear(); previousFilter = null; }
+        if (activeChoice && rowEventId !== current?.id) closeChoice();
+        if (rowEventId !== current?.id) { rowEventId = current?.id; $('call-list').innerHTML = ''; rowCache.clear(); expandedCalls.clear(); expandedResources.clear(); expandedEMS.clear(); fieldDrafts.clear(); rowErrors.clear(); previousFilter = null; }
         if (['active', 'pending'].includes(callFilter)) callFilter = 'open';
         const calls = current?.calls || [], open = calls.filter(C.active);
         $('pending-count').textContent = open.filter(c => c.stage === 'pending').length;
@@ -521,10 +653,11 @@
             let refs = rowCache.get(call.id); if (!visible && !refs) continue;
             refs ||= createCallRow(call); refs.row.hidden = !visible;
             updateCallRow(call, refs); refs.extra.hidden = !visible || !expandedCalls.has(call.id); refs.resourcePanel.hidden = !visible || !expandedResources.has(call.id); refs.alert.hidden = !visible || !rowErrors.has(call.id);
-            if (visible) { visibleCount++; if (previousFilter !== callFilter) $('call-list').append(refs.row, refs.alert, refs.resourcePanel, refs.extra); }
+            if (visible) { visibleCount++; if (previousFilter !== callFilter) $('call-list').append(refs.row, refs.alert, refs.emsPanel, refs.resourcePanel, refs.extra); }
         }
-        for (const [id, refs] of rowCache) if (!calls.some(c => c.id === id)) { refs.row.remove(); refs.extra.remove(); refs.resourcePanel.remove(); refs.alert.remove(); rowCache.delete(id); }
+        for (const [id, refs] of rowCache) if (!calls.some(c => c.id === id)) { refs.row.remove(); refs.extra.remove(); refs.resourcePanel.remove(); refs.emsPanel.remove(); refs.alert.remove(); rowCache.delete(id); expandedEMS.delete(id); }
         previousFilter = callFilter;
+        if (activeChoice && activeChoice.select.closest('.dispatch-call-row')?.hidden) closeChoice();
         let empty = $('call-list').querySelector('.empty-call-table');
         if (!empty) { empty = document.createElement('tr'); empty.className = 'empty-call-table'; empty.innerHTML = '<td colspan="11"></td>'; $('call-list').append(empty); }
         empty.hidden = !!visibleCount;
@@ -869,7 +1002,7 @@
         let e = C.createEvent({ name: 'Training shift', date: today(), venueName: 'Bill Graham Civic Auditorium', callTime: '18:00', showTime: '19:00', showEndTime: '23:00', medicalEndTime: '23:30' }, b, { id: uid(), now });
         const entries = [{ id: uid(), at: now, actor: 'Training dispatcher', type: 'event.create', callId: null, message: 'Created training event' }];
         const op = (operation, at) => { const r = C.applyOperation(e, operation, { now: at, actor: 'Training dispatcher', role: 'supervisor', newId: uid() }); e = r.event; entries.push({ id: uid(), ...r.audit }); };
-        op({ type: 'call.create', data: { reporter: 'Security', nature: 'Injury', location: '1st floor: Polk hallway', patient: { age: 24, sex: 'Unknown', chiefComplaint: 'Training example: ankle pain after a fall.' }, resources: [] } }, now + 1);
+        op({ type: 'call.create', data: { reporter: 'Security', nature: 'Fall', location: '1st floor: Polk hallway', patient: { age: 24, sex: 'Unknown', chiefComplaint: 'Training example: ankle pain after a fall.' }, resources: [] } }, now + 1);
         const first = e.calls[0].id;
         op({ type: 'call.assign', callId: first, data: { teamId: b.teams[0].id } }, now + 2);
         op({ type: 'call.progress', callId: first, data: { stage: 'onscene' } }, now + 3);
@@ -1230,11 +1363,27 @@
         if (e.target.hasAttribute('data-unit-select')) renderCalls();
     });
     function activateEMS(callId) {
-        if (rowCall(callId)?.timestamps.emsRequested) return Promise.resolve(true);
+        if (rowCall(callId)?.timestamps.emsRequested) {
+            expandedEMS.has(callId) ? expandedEMS.delete(callId) : expandedEMS.add(callId);
+            renderCalls(); return Promise.resolve(true);
+        }
         if (readonly()) return Promise.resolve(false);
-        return execute({ type: 'call.ems', callId, data: {} });
+        expandedEMS.add(callId);
+        return execute({ type: 'call.ems', callId, data: {} }).then(saved => {
+            if (!rowCall(callId)?.timestamps.emsRequested) expandedEMS.delete(callId);
+            renderCalls(); return saved;
+        });
     }
     function showResources(id) { selectedCallId = id; expandedResources.has(id) ? expandedResources.delete(id) : expandedResources.add(id); renderCalls(); }
+    async function changeOutcome(input) {
+        const row = input.closest('[data-call-id]'), call = rowCall(row?.dataset.callId);
+        if (!call || readonly()) return;
+        const refs = rowCache.get(call.id); refs.outcomeSelect.dataset.custom = String(input.value === '__other__');
+        refs.row.querySelector('.custom-outcome').hidden = input.value !== '__other__';
+        const text = refs.fields.get('resolution');
+        if (input.value === '__other__') { text.value = OUTCOMES.includes(call.resolution) ? '' : call.resolution; text.focus(); return; }
+        text.value = input.value; await commitField(text); renderCalls();
+    }
     dock.addEventListener('change', async e => {
         const input = e.target, row = input.closest('[data-call-id]'), call = rowCall(row?.dataset.callId);
         if (input.dataset.callField) return commitField(input);
@@ -1246,11 +1395,7 @@
             if (call.assignments.length) return;
             await execute({ type: 'call.assign', callId: call.id, data: { teamId } });
         } else if (input.hasAttribute('data-outcome-select')) {
-            const refs = rowCache.get(call.id); refs.outcomeSelect.dataset.custom = String(input.value === '__other__');
-            refs.row.querySelector('.custom-outcome').hidden = input.value !== '__other__';
-            const text = refs.fields.get('resolution');
-            if (input.value === '__other__') { text.value = OUTCOMES.includes(call.resolution) ? '' : call.resolution; text.focus(); return; }
-            text.value = input.value; await commitField(text); renderCalls();
+            await changeOutcome(input);
         } else if (input.hasAttribute('data-resource-needed')) {
             const panel = rowCache.get(call.id).resourcePanel, custom = input.value === '__other__';
             panel.querySelector('.other-resource-field').hidden = !custom; panel.querySelector('[data-other-resource]').required = custom;
@@ -1280,8 +1425,8 @@
         if (button.hasAttribute('data-row-resources')) { showResources(call.id); return; }
         if (button.dataset.rowTool === 'history') return loadRowHistory(call.id);
         if (button.dataset.rowTool === 'print') return printCall();
-        if (readonly()) return;
         if (button.hasAttribute('data-row-ems')) return activateEMS(call.id);
+        if (readonly()) return;
         if (button.hasAttribute('data-task-complete')) await execute({ type: 'call.resource.complete', callId: call.id, data: { taskId: button.dataset.taskId } });
         else if (button.hasAttribute('data-row-response') || button.hasAttribute('data-unit-response')) {
             const intent = pressedResponses.get(button) || { stage: button.dataset.nextStage, teamId: button.dataset.teamId }; pressedResponses.delete(button);

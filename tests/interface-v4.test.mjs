@@ -30,16 +30,24 @@ test('resource menus accept every team and custom resource text without disturbi
  assert.equal(event(h).calls.at(-1).resourceTasks[0].resource,'Bariatric wheelchair');assert.equal(event(h).board.teams[1].status,'atclinic');
  await p.querySelector('[data-task-complete]').fire('click').done;assert.equal(event(h).board.teams[1].status,'atclinic');
 });
-test('EMS records activation in place with details available later in More',async()=>{
+test('911 reveals EMS details and toggles them without repeating activation or losing entries',async()=>{
  const h=await harness(),id=await call(h),r=row(h,id);await assign(h,id);
  await r.querySelector('[data-row-ems]').fire('click').done;
  assert.ok(event(h).calls.at(-1).timestamps.emsRequested);assert.ok(!h.el('workspace-dialog').open);
- assert.equal(r.querySelector('[data-row-ems]').hidden,true);assert.equal(r.querySelector('.ems-activation-status').hidden,false);
+ const button=r.querySelector('[data-row-ems]'),ems=panel(h,id,'ems');
+ assert.equal(button.hidden,false);assert.equal(button.textContent,'911 ✓');assert.equal(button.getAttribute('aria-expanded'),'true');assert.equal(ems.hidden,false);
  assert.equal(panel(h,id,'extra').hidden,true);
+ assert.equal(panel(h,id,'extra').querySelector('[data-call-field="ems.agency"]'),null);
+ await change(ems.querySelector('[data-call-field="ems.destination"]'),'City Medical');await change(ems.querySelector('[data-call-field="ems.agency"]'),'SF Fire');await change(ems.querySelector('[data-call-field="ems.unitIdentifier"]'),'Engine 12');
+ const before=h.data.get('ems-dispatch-training-workspace-v1'),field=ems.querySelector('[data-call-field="ems.unitIdentifier"]');
+ await button.fire('click').done;assert.equal(ems.hidden,true);assert.equal(button.getAttribute('aria-expanded'),'false');
+ await button.fire('click').done;assert.equal(ems.hidden,false);assert.equal(ems.querySelector('[data-call-field="ems.unitIdentifier"]'),field);assert.equal(field.value,'Engine 12');assert.equal(h.data.get('ems-dispatch-training-workspace-v1'),before);
+ await h.click('[data-call-filter="closed"]');assert.equal(ems.hidden,true);await h.click('[data-call-filter="open"]');assert.equal(ems.hidden,false);
  await r.querySelector('[data-row-more]').fire('click').done;
- const more=panel(h,id,'extra');await change(more.querySelector('[data-call-field="ems.agency"]'),'SF Fire');await change(more.querySelector('[data-call-field="ems.unitIdentifier"]'),'Engine 12');
+ const more=panel(h,id,'extra');
  assert.equal(event(h).calls.at(-1).ems.unitIdentifier,'Engine 12');
  assert.equal(more.querySelector('time'),null); await more.querySelector('[data-row-tool="history"]').fire('click').done; assert.ok(h.document.querySelector('.call-history-popup time').getAttribute('datetime'));
+ const reloaded=await harness(undefined,{storage:[...h.data]});const restored=panel(reloaded,id,'ems');assert.equal(restored.hidden,true);await row(reloaded,id).querySelector('[data-row-ems]').fire('click').done;assert.equal(restored.hidden,false);assert.equal(restored.querySelector('[data-call-field="ems.destination"]').value,'City Medical');assert.equal(restored.querySelector('[data-call-field="ems.agency"]').value,'SF Fire');assert.equal(restored.querySelector('[data-call-field="ems.unitIdentifier"]').value,'Engine 12');
 });
 test('Resolution is a native select with a custom text option and never closes the call',async()=>{
  const h=await harness(),id=await call(h),r=row(h,id);await assign(h,id);

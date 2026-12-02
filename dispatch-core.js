@@ -5,7 +5,9 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (Notes) {
     'use strict';
     const REPORTERS = ['Unknown', 'Bystander', 'Friend / Family', 'GSR / Usher', 'Law Enforcement', 'OTHER', 'Security', 'Self', 'Staff (Other)', 'Rockmed'];
-    const NATURES = ['Assault / Battery', 'ETOH', 'Allergic Reaction', 'Chest Pain / SOB', 'CPR in Progress', 'Lift Assist', 'OTHER', 'Possible Seizure', 'Possible Stroke', 'Smoke / Fire', 'Slip and Fall', 'Trip and Fall', 'Shooting', 'Stabbing', 'Trauma', 'Unresponsive', 'Unknown Medical', 'IPR / Psych', 'Syncope', 'N / V', 'Injury'];
+    const NATURES = ['Abdominal Pain', 'Allergic Reaction', 'Altered Mental Status', 'Anxiety / Panic', 'Assault', 'Behavioral / Mental Health Crisis', 'Bleeding / Wound', 'Breathing Difficulty', 'Burns', 'Cardiac Arrest, Suspected', 'Chest Pain', 'Choking', 'Diabetic Problem', 'Dizziness / Weakness', 'ETOH / Drug Intox', 'Eye Problem / Injury', 'Fall', 'General Illness', 'Gunshot / Stab Wound', 'Headache', 'Heat Illness / Dehydration', 'Injury / Trauma, Other', 'Lift / Mobility Assist', 'Nausea / Vomiting', 'Overdose / Poisoning, Suspected', 'Pregnancy / Childbirth', 'Seizure', 'Smoke / Chemical Exposure', 'Stroke, Suspected', 'Syncope', 'Unresponsive', 'Unknown Medical', 'Other, Specify'];
+    // Retain earlier records and changes queued by an older client without rewriting their clinical labels.
+    const NATURE_VALUES = [...NATURES, 'Assault / Battery', 'ETOH', 'Chest Pain / SOB', 'CPR in Progress', 'Lift Assist', 'OTHER', 'Possible Seizure', 'Possible Stroke', 'Smoke / Fire', 'Slip and Fall', 'Trip and Fall', 'Shooting', 'Stabbing', 'Trauma', 'IPR / Psych', 'N / V', 'Injury'];
     const RESOURCES = ['Wheelchair', 'Gurney', 'C-spine', 'O2', 'Suction', 'Red bag', 'AED', 'Supervisor', 'Doctor'];
     const SEXES = ['Unknown', 'Female', 'Male', 'Intersex'];
     const UNIT_STATUSES = ['roaming', 'dispatched', 'resource', 'onscene', 'availableonscene', 'transporting', 'transportarrived', 'atclinic', 'break', 'offduty'];
@@ -136,7 +138,7 @@
     }
 
     function callFields(input = {}) {
-        return { reporter: choice(input.reporter || 'Unknown', REPORTERS, 'reporting party'), nature: choice(input.nature || 'Unknown Medical', NATURES, 'nature of call'), location: text(input.location ?? '', 'Call location', 120), patient: patient(input.patient) };
+        return { reporter: choice(input.reporter || 'Unknown', REPORTERS, 'reporting party'), nature: choice(input.nature || 'Unknown Medical', NATURE_VALUES, 'nature of call'), location: text(input.location ?? '', 'Call location', 120), patient: patient(input.patient) };
     }
     function assign(event, call, teamId, now) {
         const team = event.board.teams.find(t => t.id === teamId);
