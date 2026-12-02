@@ -5,6 +5,7 @@ Easy RMCAD is a computer-aided dispatch (CAD) workspace for event medical teams.
 The package currently includes the frontend, backend, offline storage, sync, conflict handling, manager controls, and automated tests. 
 
 <sup>*</sup>Venue map is only available for Bill Graham Civic Auditorium at this moment.
+<img width="1440" height="900" alt="721757322-cdb06268-9d30-49c6-9985-2310709d05b5" src="https://github.com/user-attachments/assets/219f2b45-f1af-488e-be23-05b57bf07553" />
 
 ## Quick start
 
