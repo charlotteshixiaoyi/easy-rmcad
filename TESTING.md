@@ -17,6 +17,7 @@ These checks are included in `npm test` and use only synthetic records.
 
 Run `npm run dev` and open http://localhost:8080.
 
+- Check that entry opens the Shows menu with show name, venue, date, and Dispatch. Filter by preset and custom venues, open a show, and return using Shows. Check top navigation and Log out in shared mode. Create shows using each preset venue and a custom venue.
 - Check the Calls toolbar, Level, and all call columns at your normal laptop width and in fullscreen.
 - Edit the event venue from Bill Graham to another venue. The map tab should disappear and fullscreen should keep the board. Restore Bill Graham and confirm the map is available.
 - Create a call, assign a unit, and advance it through arrival at Main Medical. The marker should move to Main Medical. Clear unit should leave blue In clinic care while making the unit available.

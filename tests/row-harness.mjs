@@ -67,7 +67,19 @@ export async function harness(fetcher, options = {}) {
     for (const name of ['appearance.js', 'board.js', 'dispatch-core.js', 'sync-engine.js', 'workspace.js']) run(source(name));
     for (let i = 0; i < 160; i++) await Promise.resolve();
     const el = id => document.getElementById(id);
+    // Board-focused tests enter a show through the same menu action as a user.
+    // Menu tests opt out so they can assert the initial landing screen.
+    const enterShow = async () => {
+        if (options.showMenu || el('show-menu').hidden) return;
+        const preferred = el('event-select').value;
+        const button = document.querySelector(`#show-list [data-open-show="${preferred}"]`) || document.querySelector('#show-list [data-open-show]');
+        if (button && !button.disabled) await button.fire('click').done;
+        for (let i = 0; i < 120; i++) await Promise.resolve();
+    };
+    const readyLimit = Date.now() + 10000;
+    while (el('show-menu').hidden && !(el('workspace-dialog').open && ['login', 'password'].includes(el('workspace-dialog').dataset.view)) && Date.now() < readyLimit) await new Promise(resolve => setTimeout(resolve, 5));
+    await enterShow();
     const click = async selector => { const node = document.querySelector(selector); assert.ok(node, 'Missing control ' + selector); await node.fire('click').done; for (let i = 0; i < 120; i++) await Promise.resolve(); };
-    const submit = async (id, values = {}) => { const form = el(id); assert.ok(form, 'Missing form ' + id); for (const [name, value] of Object.entries(values)) { const field = form.querySelector(`[name="${name}"]`); assert.ok(field, 'Missing field ' + name); field.value = value; } await form.fire('submit').done; for (let i = 0; i < 120; i++) await Promise.resolve(); };
+    const submit = async (id, values = {}) => { const form = el(id); assert.ok(form, 'Missing form ' + id); for (const [name, value] of Object.entries(values)) { const field = form.querySelector(`[name="${name}"]`); assert.ok(field, 'Missing field ' + name); field.value = value; } await form.fire('submit').done; for (let i = 0; i < 120; i++) await Promise.resolve(); if (['login-form', 'password-form'].includes(id)) await enterShow(); };
     return { document, data, el, run, click, submit, offlineStore: context.dispatchOfflineStore, tick: async () => { await Promise.all(intervals.map(fn => fn())); }, get blob() { return lastBlob; }, get training() { return JSON.parse(data.get('ems-dispatch-training-workspace-v1')); } };
 }

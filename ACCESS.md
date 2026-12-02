@@ -15,7 +15,9 @@ npm start
 
 Open http://127.0.0.1:8080. Setup prints one temporary password. The first sign-in
 requires choosing a new password of 12 to 256 characters before event data is
-available. Setup refuses to add another initial manager to a configured
+available. Signed-in users land on the Shows menu, where they can filter by
+venue and click Dispatch to open an accessible show. Log out is in the top
+navigation. Setup refuses to add another initial manager to a configured
 database. Add subsequent managers through Manage users.
 
 The default database is `.data/dispatch.sqlite`. Set `DB_PATH` for all commands
@@ -24,11 +26,11 @@ and environment files are ignored by git.
 
 ## Manager workflow
 
-1. Open **Event tools → Manage users**.
+1. Open **Manage users** in the top navigation.
 2. Add a username and select Manager, Dispatcher, or Viewer.
 3. Share the generated temporary password directly with that person. This app
    does not send messages or email.
-4. Create or select an event and open **Manage event access**.
+4. Create a show with **New show**, or open one with **Dispatch**, then choose **Event tools → Manage event access**.
 5. Check the dispatchers and viewers who should have access and save.
 
 Managers can open every event and manage all accounts. Dispatchers can edit calls

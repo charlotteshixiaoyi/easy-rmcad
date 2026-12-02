@@ -3,6 +3,53 @@
 .has-workspace .wrap { width: min(1840px, calc(100% - 40px)); }
 .has-workspace .masthead .wrap { min-height: 76px; }
 .has-workspace main.wrap { padding-bottom: 32px; }
+.is-show-menu main.wrap > :not(.show-menu) { display: none !important; }
+.workspace-navigation { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.workspace-navigation .secondary-btn { min-height: 44px; padding: 8px 12px; font-size: .875rem; white-space: nowrap; }
+.workspace-navigation [aria-current="page"] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.show-menu { max-width: 1180px; margin: 36px auto; }
+.show-menu-heading { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-bottom: 24px; }
+.show-menu-heading h2 { margin: 0; font-size: 1.75rem; letter-spacing: -.03em; }
+.show-menu-heading p { margin: 8px 0 0; color: var(--muted); font-size: 1rem; }
+.show-menu-heading > button { flex-shrink: 0; min-height: 44px; }
+.show-menu-filters { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin-bottom: 18px; }
+.show-menu-filters label { display: grid; gap: 8px; font-size: .875rem; font-weight: 600; width: min(100%, 360px); }
+.show-menu-filters select { box-sizing: border-box; width: 100%; min-height: 44px; padding: 10px 12px; font: inherit; font-size: 1rem; color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 7px; }
+#show-menu-count { color: var(--muted); font-size: .875rem; padding-bottom: 12px; }
+.show-menu-connection { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 18px; color: var(--muted); }
+.show-list-shell { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); }
+.show-list-table { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: left; }
+.show-list-table thead { background: var(--soft-surface); }
+.show-list-table thead th { color: var(--muted); font-size: .875rem; font-weight: 600; }
+.show-list-table th, .show-list-table td { padding: 18px 20px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.show-list-table thead th:nth-child(2) { width: 29%; }
+.show-list-table thead th:nth-child(3) { width: 150px; }
+.show-list-table thead th:last-child { width: 140px; }
+.show-list-table tbody th { font-size: 1rem; font-weight: 600; }
+.show-list-table tbody td { font-size: 1rem; }
+.show-list-table tbody tr:last-child > * { border-bottom: 0; }
+.show-list-table time { white-space: nowrap; }
+.show-dispatch-cell { text-align: right; }
+.show-dispatch-cell button { min-height: 44px; }
+.show-closed { display: inline-block; margin-left: 10px; padding: 3px 7px; border-radius: 4px; background: var(--soft-surface); color: var(--muted); font-size: .75rem; font-weight: 500; }
+.show-menu-empty { padding: 36px 20px; margin: 0; text-align: center; color: var(--muted); }
+@media (max-width: 800px) {
+    .has-workspace .header-status { flex-wrap: wrap; }
+    .workspace-navigation { width: 100%; }
+    .show-menu { margin: 24px auto; }
+}
+@media (max-width: 700px) {
+    .show-menu-heading { align-items: flex-start; gap: 12px; }
+    .show-menu-heading h2 { font-size: 1.5rem; }
+    .show-menu-heading p { font-size: .875rem; }
+    .show-list-table, .show-list-table tbody { display: block; }
+    .show-list-table thead { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .show-list-table tbody tr { display: flex; flex-direction: column; gap: 12px; padding: 20px; border-bottom: 1px solid var(--line); }
+    .show-list-table tbody tr:last-child { border-bottom: 0; }
+    .show-list-table tbody th, .show-list-table tbody td { display: block; padding: 0; border: 0; }
+    .show-list-table td[data-label]::before { content: attr(data-label) ': '; color: var(--muted); font-size: .875rem; }
+    .show-dispatch-cell { margin-top: 4px; }
+}
 .workspace-shell { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 22px; align-items: start; }
 .dispatch-main { min-width: 0; }
 .event-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; padding: 18px 0 12px; }

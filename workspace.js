@@ -8,6 +8,8 @@
     const uid = () => crypto.randomUUID ? crypto.randomUUID() : 'id_' + Date.now().toString(36) + Math.random().toString(36).slice(2);
     const OUTCOMES = ['Discharged (Self)', 'No Medical Merit', 'Refusal of Care', 'UTL / GOA', 'Transported to Main Medical', 'Transferred to EMS'];
     const CANCELLATION_REASONS = ['Cancelled by reporting party', 'Duplicate call', 'Unable to locate', 'No patient found', 'Dispatched in error'];
+    const DEFAULT_VENUES = ['Bill Graham Civic Auditorium', 'Fox Theater', 'Greek Theatre', 'Shoreline', 'Civic Center Plaza'];
+    const venueKey = value => String(value || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('en-US');
     const clinicVisibilityKey = 'ems-dispatch-show-clinic-patients';
     let showClinicPatients = true;
     try { showClinicPatients = localStorage.getItem(clinicVisibilityKey) !== 'false'; } catch {}
@@ -20,6 +22,7 @@
     let mode = 'loading', user = null, csrf = '', current = null, audit = [], eventList = [], training = { schemaVersion: 1, events: [], audit: {} };
     let applying = false, busy = false, boardTimer = null, selectedCallId = null, callFilter = 'open', query = '';
     let toastTimer, polling = false, trainingSaveFailed = false;
+    let screen = 'shows', workspaceReady = false, showListPaint = '';
     const callHistory = new Map();
     let queue = [], lastBoardPaint = null;
     const offlineStore = window.dispatchOfflineStore || new window.DispatchStorage.IndexedStore();
@@ -86,9 +89,18 @@
         <button type="button" data-event-tool="edit" id="event-edit-action">Event details</button><button type="button" data-event-tool="status" id="event-status-action">Close event</button><button type="button" data-event-tool="access" id="event-access-action" hidden>Manage event access</button>
         <button type="button" data-event-tool="users" id="manage-users-action" hidden>Manage users</button><button type="button" data-event-tool="password" id="change-password-action" hidden>Change password</button>
         <button type="button" data-event-tool="export">Download event backup</button><button type="button" data-event-tool="csv">Export calls as CSV</button><button type="button" data-event-tool="import" id="training-import-action">Restore training backup</button><button type="button" data-event-tool="example" id="training-example-action">New training example</button>
-        <button type="button" data-event-tool="logout" id="signout-action" hidden>Sign out</button></div></details></div>
+        </div></details></div>
         <div id="connection-state" role="status" aria-live="polite">Checking connection…</div>`;
     main.prepend(strip);
+    const showMenu = document.createElement('section'); showMenu.id = 'show-menu'; showMenu.className = 'show-menu'; showMenu.hidden = true; showMenu.setAttribute('aria-labelledby', 'show-menu-title');
+    showMenu.innerHTML = `<div class="show-menu-heading"><div><h2 id="show-menu-title" tabindex="-1">Shows</h2><p>Select a show to open dispatch.</p></div><button id="new-show" type="button" class="primary-btn" data-event-tool="create">New show</button></div>
+        <div class="show-menu-filters"><label for="show-venue-filter">Venue<select id="show-venue-filter"><option value="all">All venues</option></select></label><span id="show-menu-count" role="status" aria-live="polite"></span></div>
+        <div id="show-menu-connection" class="show-menu-connection" role="status" hidden><span></span><button type="button" class="secondary-btn" data-event-tool="signin" hidden>Sign in to sync</button></div>
+        <div class="show-list-shell"><table class="show-list-table" role="table" aria-labelledby="show-menu-title"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Show name</th><th scope="col" role="columnheader">Venue</th><th scope="col" role="columnheader">Date</th><th scope="col" role="columnheader"><span class="sr-only">Dispatch</span></th></tr></thead><tbody id="show-list" role="rowgroup"></tbody></table><p id="show-menu-empty" class="show-menu-empty" hidden></p></div>`;
+    main.prepend(showMenu);
+    const headerNav = document.createElement('nav'); headerNav.className = 'workspace-navigation'; headerNav.setAttribute('aria-label', 'Workspace'); headerNav.hidden = true;
+    headerNav.innerHTML = '<button id="shows-home" type="button" class="secondary-btn" data-event-tool="shows">Shows</button><button id="top-manage-users" type="button" class="secondary-btn" data-event-tool="users" hidden>Manage users</button><button id="signout-action" type="button" class="secondary-btn" data-event-tool="logout" hidden>Log out</button>';
+    document.querySelector('.header-status').append(headerNav);
     const banner = document.createElement('div'); banner.className = 'workspace-banner'; banner.id = 'workspace-banner'; banner.setAttribute('role', 'status'); strip.after(banner);
     const dock = document.createElement('section'); dock.id = 'call-dock'; dock.className = 'call-console'; dock.setAttribute('aria-label', 'Call logging');
     dock.innerHTML = `<div class="call-console-toolbar">
@@ -121,12 +133,14 @@
         clearTimeout(toastTimer); toast.textContent = message; toast.dataset.error = String(error); toast.hidden = false;
         toastTimer = setTimeout(() => { toast.hidden = true; }, error ? 14000 : 5000);
     }
-    function readonly() { return !current || current.status === 'closed' || user?.role === 'viewer' || mode === 'loading' || !!syncView?.accessDenied; }
+    function readonly() { return screen !== 'dispatch' || !current || current.status === 'closed' || user?.role === 'viewer' || mode === 'loading' || !!syncView?.accessDenied; }
     function setBusy(value) {
-        busy = value; content.inert = user?.role === 'viewer' || !current || current.status === 'closed' || !!syncView?.accessDenied;
+        busy = value; content.inert = screen !== 'dispatch' || user?.role === 'viewer' || !current || current.status === 'closed' || !!syncView?.accessDenied;
         content.setAttribute('aria-busy', String(value));
         $('new-call').disabled = readonly(); $('new-event').disabled = value || user?.role !== 'supervisor' || mode === 'loading';
         $('event-select').disabled = value;
+        $('new-show').disabled = value || user?.role !== 'supervisor' || mode === 'loading';
+        for (const button of $('show-list').querySelectorAll('[data-open-show]')) button.disabled = value;
         $('connection-state').textContent = mode === 'shared' ? syncLabel() : value ? 'Saving…' : trainingSaveFailed ? 'Not saved' : '';
         for (const id of ['save-indicator', 'dispatch-mode-save']) {
             const indicator = $(id); if (!indicator) continue;
@@ -208,7 +222,48 @@
             if (conflicts) banner.innerHTML += `<button type="button" data-event-tool="conflicts" class="secondary-btn">Review ${conflicts} conflicting ${conflicts === 1 ? 'change' : 'changes'}</button>`;
             banner.hidden = false;
         }
+        renderShowMenu(); renderNavigation();
         setBusy(busy);
+    }
+    function renderNavigation() {
+        const ready = workspaceReady && !!user && !user.mustChangePassword;
+        const menu = screen === 'shows';
+        showMenu.hidden = !ready || !menu; shell.hidden = !ready || menu; strip.hidden = !ready || menu;
+        headerNav.hidden = !ready;
+        $('shows-home').setAttribute('aria-current', menu ? 'page' : 'false');
+        $('top-manage-users').hidden = !ready || mode !== 'shared' || user?.role !== 'supervisor';
+        $('signout-action').hidden = !ready || mode !== 'shared';
+        document.body.classList.toggle('is-show-menu', menu || !ready);
+        document.querySelector('.brand h1').textContent = menu || !ready ? 'Shows' : 'Dispatch board';
+        if (menu || !ready) banner.hidden = true;
+    }
+    function renderShowMenu() {
+        const venues = new Map(DEFAULT_VENUES.map(name => [venueKey(name), name]));
+        for (const event of eventList) if (event.venueName?.trim() && !venues.has(venueKey(event.venueName))) venues.set(venueKey(event.venueName), event.venueName.trim());
+        const filter = $('show-venue-filter'), selected = venues.has(filter.value) ? filter.value : 'all';
+        setChoices(filter, '<option value="all">All venues</option>' + [...venues].map(([key, name]) => `<option value="${esc(key)}">${esc(name)}</option>`).join(''), selected);
+        const shows = eventList.filter(event => filter.value === 'all' || venueKey(event.venueName) === filter.value).slice().sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name));
+        const paint = JSON.stringify(shows.map(event => [event.id, event.name, event.venueName, event.date, event.status]));
+        if (paint !== showListPaint) {
+            showListPaint = paint;
+            $('show-list').innerHTML = shows.map(event => `<tr role="row"><th scope="row" role="rowheader">${esc(event.name)}${event.status === 'closed' ? '<span class="show-closed">Closed</span>' : ''}</th><td role="cell" data-label="Venue">${esc(event.venueName || 'Venue not set')}</td><td role="cell" data-label="Date"><time datetime="${esc(event.date)}">${esc(dateFormat.format(new Date(event.date + 'T12:00:00Z')))}</time></td><td role="cell" class="show-dispatch-cell"><button type="button" class="primary-btn" data-open-show="${esc(event.id)}" aria-label="Dispatch ${esc(event.name)}">Dispatch</button></td></tr>`).join('');
+        }
+        $('show-menu-count').textContent = `${shows.length} ${shows.length === 1 ? 'show' : 'shows'}`;
+        $('new-show').hidden = user?.role !== 'supervisor';
+        $('show-menu-empty').hidden = !!shows.length;
+        $('show-menu-empty').textContent = eventList.length ? 'No shows match this venue.' : user?.role === 'supervisor' ? 'Create a show to get started.' : 'No shows available. Ask a manager for event access.';
+        $('show-menu-connection').hidden = mode !== 'shared' || (!syncView?.authRequired && syncView?.status !== 'offline');
+        $('show-menu-connection').querySelector('span').textContent = syncView?.authRequired ? 'Sign in to sync your saved changes.' : 'Offline. Saved shows are available on this device.';
+        $('show-menu-connection').querySelector('button').hidden = !syncView?.authRequired;
+    }
+    function setScreen(value) {
+        screen = value; renderEvents();
+    }
+    async function showShows() {
+        if (boardTimer) await flushBoard();
+        if (dispatchModeActive) await exitDispatchMode(false);
+        $('event-menu').open = false; setScreen('shows'); $('show-menu-title').focus({ preventScroll: true });
+        if (mode === 'shared') { try { await refreshEventList(); } catch {} }
     }
     function callBucket(c) { return C.active(c) ? 'open' : 'closed'; }
     const rowCache = new Map(), expandedCalls = new Set(), expandedResources = new Set(), fieldDrafts = new Map(), rowErrors = new Map(), fieldTimers = new Map(), pressedResponses = new WeakMap();
@@ -578,13 +633,14 @@
     function openEventForm(edit = false) {
         if (busy || user?.role !== 'supervisor') return;
         const e = edit ? current : { name: '', date: today(), venueName: 'Bill Graham Civic Auditorium' }; if (!e) return;
-        openDialog(edit ? 'Event details' : 'New event', `<form id="event-form" data-edit="${edit}"><fieldset><div class="form-grid"><label class="span-two">Event name<input name="name" required maxlength="100" value="${esc(e.name)}"></label><label>Date<input name="date" type="date" required value="${esc(e.date)}"></label><label>Venue<input name="venueName" list="event-venue-options" maxlength="100" value="${esc(e.venueName)}"><datalist id="event-venue-options"><option value="Bill Graham Civic Auditorium"></option></datalist></label>${[['callTime', 'Call time'], ['showTime', 'Show time'], ['showEndTime', 'Show end'], ['medicalEndTime', 'Medical end']].map(([key, label]) => `<label>${label}<input name="${key}" type="time" value="${esc(e[key] || '')}"></label>`).join('')}</div><div class="dialog-actions"><button type="button" class="secondary-btn" data-close-dialog>Cancel</button><button type="submit" class="primary-btn">${edit ? 'Save event details' : 'Create event'}</button></div></fieldset></form>`, 'event');
+        const venues = [...new Set([...DEFAULT_VENUES, ...eventList.map(event => event.venueName).filter(Boolean)])];
+        openDialog(edit ? 'Show details' : 'New show', `<form id="event-form" data-edit="${edit}"><fieldset><div class="form-grid"><label class="span-two">Show name<input name="name" required maxlength="100" value="${esc(e.name)}"></label><label>Date<input name="date" type="date" required value="${esc(e.date)}"></label><label>Venue<input name="venueName" list="event-venue-options" maxlength="100" value="${esc(e.venueName)}"><datalist id="event-venue-options">${venues.map(name => `<option value="${esc(name)}"></option>`).join('')}</datalist><span class="field-hint">Choose a venue or type your own.</span></label>${[['callTime', 'Call time'], ['showTime', 'Show time'], ['showEndTime', 'Show end'], ['medicalEndTime', 'Medical end']].map(([key, label]) => `<label>${label}<input name="${key}" type="time" value="${esc(e[key] || '')}"></label>`).join('')}</div><div class="dialog-actions"><button type="button" class="secondary-btn" data-close-dialog>Cancel</button><button type="submit" class="primary-btn">${edit ? 'Save show details' : 'Create show'}</button></div></fieldset></form>`, 'event');
     }
     function blankBoard(venueName = '') {
         const venue = eventVenue(venueName);
         return { teams: [], locations: [], notes: '', handoffLog: [], venue, venueBoardPosts: venue ? [...defaultVenueBoardPosts] : [], pitSide: 'stage-left', additionalVenueLocations: [] };
     }
-    async function switchEvent(id) {
+    async function switchEvent(id, { enter = true } = {}) {
         if (busy || !id) return;
         if (boardTimer) await flushBoard();
         setBusy(true);
@@ -599,6 +655,7 @@
             }
             lastBoardPaint = null; selectedCallId = null; undoHistory.length = 0; updateUndoControls();
             if (dialog.open) dialog.close(); applyCurrent();
+            if (enter) setScreen('dispatch');
             if (mode === 'shared') await rememberAccount();
         } catch (error) { notify(error.message, true); }
         finally { setBusy(false); renderAll(); }
@@ -799,9 +856,10 @@
         if (!restored) { const sample = makeTrainingExample(); training.events = [sample.event]; training.audit = { [sample.event.id]: sample.audit }; }
         training.events = training.events.map(C.normalizeEvent);
         current = C.clone(training.events.at(-1)); audit = C.clone(training.audit[current.id] || []); eventList = training.events;
-        saveTraining(); applyCurrent(); setView('venue');
+        saveTraining(); applyCurrent(); setView('venue'); workspaceReady = true; setScreen('shows');
     }
     function openLogin(message = '') {
+        workspaceReady = false; screen = 'shows'; renderNavigation();
         rowEventId = null; rowCache.clear(); fieldDrafts.clear(); rowErrors.clear(); previousFilter = null;
         setBusy(false); current = null; audit = []; callHistory.clear(); content.inert = true; $('call-list').innerHTML = ''; printSheet.innerHTML = ''; $('event-select').innerHTML = '<option>Sign in to load events</option>';
         applying = true; teams = []; locations = []; handoffLog = []; savedNotes = ''; original.renderBoard(); original.renderVenueMap(); applying = false;
@@ -814,7 +872,8 @@
         await rememberAccount();
         await refreshEventList();
         const preferred = current?.id;
-        if (eventList.length) await switchEvent(eventList.some(e => e.id === preferred) ? preferred : eventList[0].id); else { current = null; audit = []; renderAll(); }
+        if (eventList.length) await switchEvent(eventList.some(e => e.id === preferred) ? preferred : eventList[0].id, { enter: false }); else { current = null; audit = []; renderAll(); }
+        workspaceReady = true; setScreen('shows');
         await rememberAccount();
         for (const event of eventList) if (event.id !== current?.id) void (async () => { const instance = makeEngine(event.id); try { await instance.open(await api('events/' + encodeURIComponent(event.id))); await instance.sync(); } catch {} })();
     }
@@ -828,7 +887,7 @@
         activeEngine = makeEngine(selected.confirmed.id); await activeEngine.open();
         activeEngine.status = signIn ? 'sign-in' : 'offline';
         if (signIn) await activeEngine.change(state => { state.authRequired = true; }); else activeEngine.emit();
-        setBusy(false); return true;
+        workspaceReady = true; setScreen('shows'); setBusy(false); return true;
     }
     async function bootstrap() {
         content.inert = true;
@@ -936,6 +995,7 @@
     $('new-event').addEventListener('click', () => openEventForm());
     $('event-select').addEventListener('change', e => void switchEvent(e.target.value));
     $('event-year').addEventListener('change', renderEvents);
+    $('show-venue-filter').addEventListener('change', renderShowMenu);
     $('show-clinic-patients').addEventListener('change', e => {
         showClinicPatients = e.target.checked;
         try { localStorage.setItem(clinicVisibilityKey, String(showClinicPatients)); } catch {}
@@ -943,8 +1003,9 @@
     });
     $('call-search').addEventListener('input', e => { query = e.target.value; renderCalls(); });
     document.addEventListener('click', async e => {
-        const target = e.target.closest('[data-open-call],[data-call-filter],[data-new-call],[data-event-tool],#retry-save');
+        const target = e.target.closest('[data-open-call],[data-open-show],[data-call-filter],[data-new-call],[data-event-tool],#retry-save');
         if (!target) return;
+        if (target.dataset.openShow) { e.preventDefault(); await switchEvent(target.dataset.openShow); return; }
         if (target.dataset.openCall) { e.preventDefault(); openCall(target.dataset.openCall); }
         if (target.hasAttribute('data-new-call')) openCallForm();
         if (target.dataset.callFilter) { callFilter = target.dataset.callFilter; renderCalls(); }
@@ -955,6 +1016,8 @@
             $('event-menu').open = false;
             try {
                 const action = target.dataset.eventTool;
+                if (action === 'shows') await showShows();
+                if (action === 'create') openEventForm();
                 if (action === 'edit') openEventForm(true);
                 if (action === 'status' && current && confirm(`${current.status === 'closed' ? 'Reopen' : 'Close'} this event?`)) await execute({ type: current.status === 'closed' ? 'event.reopen' : 'event.close' });
                 if (action === 'access') await accessDialog();
@@ -1078,7 +1141,7 @@
                             await localWrite(activeEngine.create(current, fields, board));
                             eventList.push(current); await rememberAccount();
                         }
-                        undoHistory.length = 0; updateUndoControls(); dialog.close(); applyCurrent();
+                        undoHistory.length = 0; updateUndoControls(); dialog.close(); applyCurrent(); setScreen('dispatch');
                     } finally { setBusy(false); }
                 }
             } else if (form.id === 'access-form') {
