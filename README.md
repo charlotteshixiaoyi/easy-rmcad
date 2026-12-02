@@ -1,10 +1,10 @@
 # Easy RMCAD
 
-Easy RMCAD is a computer-aided dispatch (CAD) workspace for event medical teams. Its functions include call logging, unit assignments, response tracking, venue maps<sup>*<sup>, clinic care, resource tasks, activity history, and event and CSV exports. The goal is to help medical dispatchers coordinate field responses and maintain a clear call record.
+Easy RMCAD is a computer-aided dispatch (CAD) workspace for event medical teams. Its functions include call logging, unit assignments, response tracking, venue maps<sup>*</sup>, clinic care, resource tasks, activity history, and event and CSV exports. The goal is to help medical dispatchers coordinate field responses and maintain a clear call record.
 
 The package currently includes the frontend, backend, offline storage, sync, conflict handling, manager controls, and automated tests. 
 
-<sup>*<sup>Venue map is only available for Bill Graham Civic Auditorium at this moment.
+<sup>*</sup>Venue map is only available for Bill Graham Civic Auditorium at this moment.
 
 ## Quick start
 
