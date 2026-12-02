@@ -12,7 +12,7 @@ test('toolbar keeps call controls available and level follows unit availability 
     assert.equal(h.el('pending-count').textContent, '1');
     assert.equal(h.el('active-count').textContent, '1');
     assert.equal(h.el('closed-count').textContent, '0');
-    assert.equal(h.el('dispatch-mode-toggle').closest('.call-console-actions').querySelector('#new-call'), h.el('new-call'));
+    assert.equal(h.el('dispatch-mode-toggle').closest('.call-console-toolbar').querySelector('#new-call'), h.el('new-call'));
     await h.click('#new-call');
     const call = h.training.events[0].calls.at(-1);
     const row = h.document.querySelector(`tr.dispatch-call-row[data-call-id="${call.id}"]`);

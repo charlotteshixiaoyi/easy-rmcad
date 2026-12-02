@@ -708,3 +708,120 @@ select option { background: var(--surface); color: var(--ink); }
 .venue-label-callout { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1; }
 .venue-map-unit.is-selected .venue-label-callout { stroke: var(--accent); }
 .venue-label-leader { fill: none; stroke: var(--muted); stroke-width: .8; opacity: .8; pointer-events: none; }
+
+/* A shared setup strip keeps the two add forms together above the board tabs. */
+.board-setup-strip { display: grid; grid-template-columns: minmax(0, 1fr); padding: 6px 10px; background: var(--soft-surface); border-radius: 7px; gap: 4px; }
+.board-setup-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 20px; }
+.board-setup-heading h2 { margin-right: auto; font-size: var(--text-ui); }
+.has-workspace.is-dispatch-mode.is-board-dispatch-mode .board-setup-strip.action-bar { display: grid; padding: 6px 10px; }
+.setup-edit-button { padding: 6px 0; background: transparent; color: var(--accent); border: 0; font-size: var(--text-ui); }
+.has-workspace .board-setup-strip .setup-edit-button { min-height: 20px; height: 20px; padding: 1px 0; border: 0; background: transparent; color: var(--accent); font-size: .8125rem; line-height: 1.2; }
+.board-add-controls {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center; gap: 16px; width: min(100%, 1000px); min-width: 0;
+}
+.board-add-controls :is(.controls, .location-form) { align-items: center; width: 100%; margin: 0; flex-wrap: nowrap; }
+.board-add-controls .input-field { position: relative; display: block; flex: 1 1 0; min-width: 0; padding: 0; background: transparent; border: 0; }
+.board-add-controls .input-field label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.board-add-controls .input-field:focus-within { border: 0; outline: 0; }
+.board-add-controls .input-field :is(input, select) { display: block; width: 100%; min-width: 0; height: 36px; min-height: 36px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: 4px; background-color: var(--surface); }
+.board-add-controls .input-field :is(input, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.board-add-controls .input-field select { padding-right: 28px; background-position: right 9px center; }
+.has-workspace .board-setup-strip :is(.primary-btn, .secondary-btn) { min-height: 36px; height: 36px; padding: 6px 10px; color: var(--ink); background: transparent; border-color: var(--line-strong); }
+.board-add-controls > #undo-button { justify-self: end; }
+.is-venue-view .board-add-controls { grid-template-columns: minmax(0, 1fr); max-width: 488px; }
+.is-venue-view .board-add-controls > #location-form { display: none; }
+.is-venue-view .setup-edit-button { display: none; }
+
+/* Post signs are confined to the location board, medical area, and meal list. */
+#dispatch-panel { --post-pit: #79cecf; --post-table: #c4a7ff; --team-card-width: 160px; --team-card-min-height: 112px; }
+:root[data-theme="light"] #dispatch-panel { --post-pit: #147777; --post-table: #7444bd; }
+#dispatch-panel .main-layout { gap: 28px; }
+#dispatch-panel .zone-container { padding: 0; background: transparent; border: 0; border-radius: 0; }
+#dispatch-panel #field-zone { padding-right: 24px; border-right: 1px solid var(--line); }
+#dispatch-panel .zone-title { padding: 0; margin-bottom: 20px; border: 0; }
+#dispatch-panel .team-count { padding: 0; border: 0; background: transparent; }
+#dispatch-panel .clinic-column { gap: 24px; }
+#dispatch-panel .clinic-column .zone-container + .zone-container { padding-top: 24px; border-top: 1px solid var(--line); }
+#dispatch-panel .field-locations { gap: 28px 24px; align-items: start; }
+#dispatch-panel :is(.field-location, .fixed-subpost) { padding: 0; background: transparent; border: 0; border-radius: 0; }
+#dispatch-panel .location-header { position: relative; align-items: center; gap: 10px; min-height: 40px; margin: 0; }
+#dispatch-panel .post-sign {
+    display: flex; align-items: center; position: relative; flex: 1; min-width: 0;
+    gap: 8px; padding: 7px 10px; background: var(--soft-surface); border-radius: 4px 12px 12px 4px;
+}
+#dispatch-panel .post-sign::after { content: ''; position: absolute; top: 100%; left: 16px; width: 2px; height: 14px; background: var(--line-strong); }
+#dispatch-panel .post-symbol { flex-shrink: 0; color: var(--muted); }
+#dispatch-panel .post-sign :is(h3, h4) { margin: 0; min-width: 0; font-size: var(--text-ui); font-weight: 600; }
+#dispatch-panel .post-sign :is(input, select) {
+    flex: 1; min-width: 0; width: 0; min-height: 28px; margin: 0; padding: 3px 0;
+    color: var(--ink); font-size: var(--text-ui); border: 0; background-color: transparent;
+}
+#dispatch-panel .post-sign select { padding-right: 20px; background-position: right 0 center; }
+#dispatch-panel .post-sign option { color: var(--ink); background: var(--surface); }
+#dispatch-panel .remove-location { flex-shrink: 0; min-width: 28px; min-height: 32px; padding: 4px; color: var(--muted); border: 0; background: transparent; }
+#dispatch-panel :is(.field-location, .fixed-subpost) > .badge-grid {
+    margin-top: 14px; padding-top: 10px; min-height: 54px; border-top: 1px solid var(--line);
+}
+#dispatch-panel .badge-grid { display: grid; grid-template-columns: repeat(auto-fill, min(var(--team-card-width), 100%)); align-items: start; gap: 8px; width: 100%; max-width: none; overflow: visible; }
+#dispatch-panel .team-badge {
+    display: grid; grid-template-columns: minmax(0, 1fr); align-content: start;
+    width: min(var(--team-card-width), 100%); min-height: var(--team-card-min-height); padding: 10px 12px; gap: 4px;
+    border: 1px solid var(--badge-line); border-radius: 5px;
+    background: var(--badge-bg); color: var(--badge-text); container-type: normal;
+}
+#dispatch-panel .team-badge:hover { background: color-mix(in srgb, var(--badge-bg) 90%, var(--badge-line)); }
+#dispatch-panel .team-name { grid-column: 1; grid-row: auto; color: var(--badge-text); }
+#dispatch-panel .team-status { grid-column: 1; grid-row: auto; text-align: left; color: inherit; }
+#dispatch-panel .team-status::before { content: none; }
+#dispatch-panel .team-timer { grid-column: 1; grid-row: auto; color: var(--muted); }
+#dispatch-panel .meal-break-flag { grid-column: 1; grid-row: auto; text-align: left; color: inherit; }
+#dispatch-panel .team-badge .unit-call-label { grid-column: 1; grid-row: auto; margin-top: 2px; color: var(--badge-text); font-size: .8125rem; }
+#dispatch-panel .fixed-posts { gap: 24px; }
+#dispatch-panel .fixed-posts > .location-header .post-sign { padding: 0; background: transparent; }
+#dispatch-panel .fixed-posts > .location-header .post-sign::after { display: none; }
+#dispatch-panel .fixed-subpost .post-sign { flex: 0 1 auto; }
+#dispatch-panel .fixed-subpost .post-sign::after { display: none; }
+#dispatch-panel .fixed-general-grid:empty { display: none; }
+#dispatch-panel [data-location="venue-1-pit"] .post-symbol { color: var(--post-pit); }
+#dispatch-panel [data-location="venue-1-table-service"] .post-symbol { color: var(--post-table); }
+#dispatch-panel .fixed-subpost .pit-side-select { color: var(--muted); border: 0; background-color: transparent; }
+#dispatch-panel .fixed-subpost > .badge-grid { margin-top: 14px; }
+#dispatch-panel .post-sign .post-name-select:disabled { opacity: 1; background-image: none; padding-right: 0; cursor: default; }
+#dispatch-panel .post-sign input[readonly] { cursor: default; }
+#dispatch-panel:not(.is-editing-posts) .fixed-subpost .pit-side-select { display: none; }
+#dispatch-panel .fixed-posts[data-empty="true"] { gap: 10px 18px; }
+#dispatch-panel .fixed-subpost[data-empty="true"] > .badge-grid { display: none; }
+#dispatch-panel [data-location="unassigned"][data-empty="true"] > .badge-grid { display: none; }
+#dispatch-panel #clinic-zone[data-empty="true"] { min-height: 44px; }
+#dispatch-panel #clinic-zone[data-empty="true"] .zone-title { min-height: 44px; margin-bottom: 0; }
+#dispatch-panel #clinic-zone[data-empty="true"] #clinic-grid { display: none; }
+#dispatch-panel [data-location="unassigned"] { padding-top: 18px; border-top: 1px solid var(--line); }
+#dispatch-panel [data-location="unassigned"] .post-sign { flex: 0 1 auto; padding: 0; background: transparent; }
+#dispatch-panel [data-location="unassigned"] .post-sign::after { display: none; }
+#dispatch-panel [data-location="unassigned"] > .badge-grid { margin-top: 0; border-top: 0; }
+#dispatch-panel :is(.zone-container, .field-location, .fixed-subpost).drag-over { background: var(--accent-soft); outline: 2px solid var(--accent); outline-offset: 3px; }
+#dispatch-panel .meal-break-row { padding-block: 14px; }
+#dispatch-panel .meal-break-row:first-child { padding-top: 0; }
+#dispatch-panel .meal-break-row button { background: transparent; border-color: var(--line); }
+@media screen and (max-width: 1200px) {
+    #dispatch-panel .field-locations { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media screen and (max-width: 1000px) {
+    #dispatch-panel #field-zone { padding-right: 0; border-right: 0; }
+    #dispatch-panel .clinic-column { padding-top: 24px; border-top: 1px solid var(--line); }
+    #dispatch-panel .post-sign :is(input, select) { min-height: 44px; font-size: 1rem; }
+    #dispatch-panel .remove-location { min-width: 44px; min-height: 44px; }
+}
+@media screen and (max-width: 760px) {
+    .board-setup-strip { padding: 8px 10px; }
+}
+@media screen and (max-width: 520px) {
+    .board-add-controls { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    #dispatch-panel .field-locations, #dispatch-panel .fixed-posts { grid-template-columns: minmax(0, 1fr); }
+}
+@media (pointer: coarse) {
+    .has-workspace .board-setup-strip .board-add-controls :is(input, select, button),
+    .has-workspace .board-setup-strip .setup-edit-button { min-height: 44px; height: 44px; }
+    .board-add-controls .input-field :is(input, select) { font-size: 1rem; }
+}

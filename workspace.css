@@ -622,54 +622,6 @@
 .is-dispatch-mode .call-console .dispatch-appearance { display: inline-flex; }
 .call-console .dispatch-mode-status { display: flex; align-items: center; gap: 6px; }
 
-/* Group the controls without adding a second toolbar at wide desktop sizes. */
-.has-workspace #call-dock .call-console-toolbar {
-    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
-    gap: 6px 12px; padding: 6px 9px;
-}
-.call-console-heading { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.call-console .call-console-title { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; margin: 0; }
-.call-console .call-console-title h2 { font-size: 1rem; line-height: 1.2; }
-.call-console .call-counts { display: flex; gap: 10px; font-size: .8125rem; line-height: 1.25; white-space: nowrap; }
-.call-counts > span { display: inline-flex; gap: 4px; }
-.dispatch-level {
-    display: flex; align-items: center; gap: 8px; flex-shrink: 0; padding: 2px 10px 2px 8px;
-    border-left: 3px solid var(--success); background: var(--success-soft); color: var(--success-text);
-}
-.dispatch-level > span { font-size: .875rem; font-weight: 600; }
-.dispatch-level > strong { min-width: 1ch; font-size: 1.75rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
-.dispatch-level[data-empty="true"] { border-left-color: var(--warning); background: var(--warning-soft); color: var(--warning-text); }
-.call-console-tools, .call-console-actions { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.call-console-tools { justify-content: flex-end; }
-.call-console .call-view-controls { flex-wrap: nowrap; gap: 10px; }
-.has-workspace #call-dock .call-filters { display: flex; gap: 0; border: 1px solid var(--line-strong); border-radius: var(--control-radius); overflow: hidden; }
-.has-workspace #call-dock .call-filters button { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; border: 0; border-radius: 0; padding: 4px 8px; white-space: nowrap; }
-.has-workspace #call-dock .call-filters button + button { border-left: 1px solid var(--line); }
-.has-workspace #call-dock .call-filters button:focus-visible { outline-offset: -3px; }
-.call-console #open-call-count, .call-console .call-filter-count { margin: 0; color: inherit; font-size: .8125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.call-search-field { display: block; flex: 0 1 148px; min-width: 115px; }
-.has-workspace #call-dock #call-search { box-sizing: border-box; width: 100%; min-height: 32px; padding: 5px 8px; }
-.has-workspace #call-dock #new-call { min-height: 34px; padding: 6px 10px; font-size: .875rem; }
-.call-console .dispatch-mode-controls { margin: 0; }
-.call-console-actions { justify-content: flex-end; }
-@media (max-width: 1250px) {
-    .has-workspace #call-dock .call-console-toolbar { grid-template-columns: minmax(0, 1fr) auto; }
-    .call-console-tools { grid-column: 1 / -1; grid-row: 2; justify-content: space-between; }
-    .call-search-field { flex-basis: 220px; }
-}
-@media (max-width: 1450px) {
-    .has-workspace.is-dispatch-mode #call-dock .call-console-toolbar { grid-template-columns: minmax(0, 1fr) auto; }
-    .is-dispatch-mode .call-console-tools { grid-column: 1 / -1; grid-row: 2; justify-content: space-between; }
-}
-@media (max-width: 800px) {
-    .has-workspace #call-dock .call-console-toolbar { display: flex; flex-wrap: wrap; }
-    .call-console-heading { flex: 1; }
-    .call-console-tools { flex: 1 0 100%; flex-wrap: wrap; order: 3; }
-    .call-console .call-view-controls { flex-wrap: wrap; }
-    .call-console-actions { flex-wrap: wrap; }
-}
-.call-console .dispatch-mode-time { font-size: .875rem; }
-
 /* Expanded content stays attached to its own call without duplicating the row. */
 .has-workspace .call-extra-row, .has-workspace .call-resource-row {
     background: color-mix(in srgb, var(--soft-surface) 90%, var(--accent-soft));
@@ -867,3 +819,74 @@
 }
 .has-workspace #workspace-dialog #event-form select { appearance: none; padding-right: 28px; }
 .has-workspace #workspace-dialog #event-form option { color: var(--ink); background: var(--surface); }
+
+/* The call toolbar separates screen controls from call filters and actions. */
+.has-workspace #call-dock { position: relative; overflow: visible; }
+.has-workspace #call-dock .call-console-toolbar { display: block; flex: 0 0 auto; padding: 0; }
+.call-console-top-row, .call-console-bottom-row {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+    gap: 16px; padding: 12px 16px;
+}
+.call-console-top-row { border-bottom: 1px solid var(--line); }
+.call-console-heading { display: flex; flex: 0 1 auto; align-items: center; gap: 14px; min-width: 0; }
+.call-console .call-console-title { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; margin: 0; }
+.call-console .call-console-title h2 { font-size: 1rem; line-height: 1.2; }
+.has-workspace #call-dock .call-counts { display: flex; gap: 12px; font-size: .8125rem; line-height: 1.3; white-space: nowrap; }
+.call-counts > span { display: inline-flex; gap: 4px; }
+.dispatch-level {
+    --level-one: #f6aa5b;
+    display: flex; align-items: baseline; gap: 7px; flex-shrink: 0; padding: 0;
+    border: 0; background: transparent; color: var(--ink);
+}
+.dispatch-level > span { color: var(--muted); font-size: .875rem; font-weight: 500; }
+.dispatch-level > strong { min-width: 1ch; color: var(--success-text); font-size: 1.25rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+:root[data-theme="light"] .dispatch-level { --level-one: #a34808; }
+.dispatch-level[data-availability-level="1"] > strong { color: var(--level-one); }
+.dispatch-level[data-availability-level="0"] > strong { color: var(--danger-text); }
+.call-console-display { margin-left: auto; min-width: 0; }
+.has-workspace #call-dock .dispatch-mode-controls { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; width: auto; max-width: 100%; gap: 14px; margin: 0; }
+.has-workspace #call-dock .dispatch-mode-status { display: flex; align-items: center; }
+.has-workspace #call-dock .dispatch-mode-time { display: flex; font-size: .875rem; color: var(--muted); }
+.has-workspace #call-dock #dispatch-mode-toggle { min-height: 38px; background: transparent; color: var(--accent); border-color: var(--line); font-weight: 500; }
+.has-workspace #call-dock .call-console-tools { display: flex; flex: 1 1 auto; align-items: center; justify-content: flex-start; flex-wrap: wrap; order: 0; min-width: 0; gap: 16px; }
+.has-workspace #call-dock .call-view-controls { display: flex; flex: 0 1 auto; align-items: center; flex-wrap: wrap; gap: 16px; }
+.has-workspace #call-dock .call-filters { display: flex; flex-shrink: 0; gap: 14px; padding: 0; border: 0; border-radius: 0; overflow: visible; }
+.has-workspace #call-dock .call-filters button {
+    display: inline-flex; align-items: center; gap: 5px; min-height: 38px; padding: 7px 1px;
+    background: transparent; color: var(--muted); border: 0; border-bottom: 2px solid transparent; border-radius: 0;
+}
+.has-workspace #call-dock .call-filters button[aria-pressed="true"] { background: transparent; color: var(--accent); border-bottom-color: var(--accent); }
+.has-workspace #call-dock .call-filters button + button { border-left: 0; }
+.call-console #open-call-count, .call-console .call-filter-count { margin: 0; color: inherit; font-size: .8125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.has-workspace #call-dock .call-search-field { display: block; flex: 1 1 160px; min-width: 115px; max-width: 240px; }
+.has-workspace #call-dock #call-search { box-sizing: border-box; width: 100%; min-height: 38px; padding: 8px 10px; font-size: .875rem; background: var(--surface); border-color: var(--line); }
+.has-workspace #call-dock .call-console-actions { display: flex; flex: 0 0 auto; justify-content: flex-end; flex-wrap: nowrap; order: 0; align-items: center; gap: 12px; margin-left: auto; }
+.has-workspace #call-dock #dispatch-mode-undo { min-height: 38px; padding: 7px 8px; border: 0; background: transparent; color: var(--ink); font-weight: 500; }
+.has-workspace #call-dock #new-call { min-height: 38px; padding: 9px 14px; font-size: .875rem; }
+.call-display-menu { position: relative; }
+.call-display-menu > summary { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 7px 4px; color: var(--ink); font-size: .875rem; list-style: none; cursor: pointer; }
+.call-display-menu > summary::-webkit-details-marker { display: none; }
+.call-display-menu > summary::after { content: ''; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); }
+.call-display-options { position: absolute; right: 0; top: calc(100% + 8px); z-index: 35; width: 190px; padding: 14px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 7px; box-shadow: 0 8px 28px var(--popup-shadow); }
+.call-display-options label { display: flex; align-items: center; gap: 10px; font-size: .875rem; cursor: pointer; }
+.call-display-options input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.has-workspace.is-dispatch-mode #call-dock { display: flex; flex-direction: column; }
+.has-workspace.is-dispatch-mode #call-dock .call-table-scroll { flex: 0 1 auto; min-height: 0; }
+@media screen and (max-width: 1000px) {
+    .has-workspace.is-dispatch-mode #call-dock { display: block; max-height: none; }
+    .has-workspace #call-dock :is(.call-filters button, #dispatch-mode-undo, #dispatch-mode-toggle, #new-call, .call-display-menu > summary) { min-height: 44px; }
+    .has-workspace #call-dock #call-search { min-height: 44px; font-size: 1rem; }
+    .call-display-options label { min-height: 44px; }
+}
+@media screen and (max-width: 700px) {
+    .call-console-top-row, .call-console-bottom-row { padding: 12px; gap: 14px; }
+    .is-dispatch-mode .call-console-display { flex: 1 1 100%; }
+    .has-workspace #call-dock .dispatch-mode-controls { justify-content: space-between; gap: 10px; }
+    .has-workspace #call-dock .call-console-tools { flex-basis: 100%; }
+    .has-workspace #call-dock .call-search-field { max-width: none; }
+}
+@media screen and (max-width: 450px) {
+    .has-workspace #call-dock .call-search-field { flex-basis: 100%; }
+    .has-workspace #call-dock .call-view-controls { gap: 12px; }
+    .has-workspace #call-dock .call-console-actions { width: 100%; }
+}

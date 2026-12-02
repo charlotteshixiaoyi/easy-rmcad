@@ -104,9 +104,9 @@
     const banner = document.createElement('div'); banner.className = 'workspace-banner'; banner.id = 'workspace-banner'; banner.setAttribute('role', 'status'); strip.after(banner);
     const dock = document.createElement('section'); dock.id = 'call-dock'; dock.className = 'call-console'; dock.setAttribute('aria-label', 'Call logging');
     dock.innerHTML = `<div class="call-console-toolbar">
-        <div class="call-console-heading"><div class="dispatch-level level-meter" role="status" aria-live="polite" aria-atomic="true" title="Available units"><span>Level</span><strong data-level-value>0</strong></div><div class="call-console-title"><h2>Calls</h2><span class="call-counts"><span><b id="pending-count">0</b> pending</span><span><b id="active-count">0</b> assigned</span></span></div></div>
-        <div class="call-console-tools"><div class="call-view-controls"><div class="call-filters" role="group" aria-label="Call list"><button type="button" data-call-filter="open" aria-pressed="true">Open calls <span id="open-call-count" class="call-filter-count">0</span></button><button type="button" data-call-filter="closed" aria-pressed="false">Closed calls <span id="closed-count" class="call-filter-count">0</span></button></div><label class="clinic-patient-toggle"><input id="show-clinic-patients" type="checkbox" role="switch">Show patients in clinic</label></div><label class="call-search-field"><span class="sr-only">Find a call or team</span><input id="call-search" type="search" placeholder="Find call or team" maxlength="120"></label></div>
-        <div class="call-console-actions"><button type="button" id="new-call" class="primary-btn">Incoming call</button></div></div>
+        <div class="call-console-top-row"><div class="call-console-heading"><div class="dispatch-level level-meter" data-availability-level="0" role="status" aria-live="polite" aria-atomic="true" title="Available units"><span>Level</span><strong data-level-value>0</strong></div><div class="call-console-title"><h2>Calls</h2><span class="call-counts"><span><b id="pending-count">0</b> pending</span><span><b id="active-count">0</b> assigned</span></span></div></div><div class="call-console-display"></div></div>
+        <div class="call-console-bottom-row"><div class="call-console-tools"><div class="call-view-controls"><div class="call-filters" role="group" aria-label="Call list"><button type="button" data-call-filter="open" aria-pressed="true">Open <span id="open-call-count" class="call-filter-count">0</span></button><button type="button" data-call-filter="closed" aria-pressed="false">Closed <span id="closed-count" class="call-filter-count">0</span></button></div><label class="clinic-patient-toggle"><input id="show-clinic-patients" type="checkbox" role="switch">Patients in clinic</label></div><label class="call-search-field"><span class="sr-only">Find a call or team</span><input id="call-search" type="search" placeholder="Find call or team" maxlength="120"></label></div>
+        <div class="call-console-actions"><button type="button" id="new-call" class="primary-btn">Incoming call</button></div></div></div>
         <div id="resource-summary" class="resource-summary" hidden></div><div class="call-table-scroll" id="call-scroll"><table class="dispatch-call-table" aria-label="Calls and dispatch actions"><colgroup><col class="call-id-col"><col class="call-reporter-col"><col class="call-location-col"><col class="call-unit-col"><col class="call-response-col"><col class="call-age-col"><col class="call-sex-col"><col class="call-info-col"><col class="call-nature-col"><col class="call-outcome-col"><col class="call-actions-col"></colgroup><thead><tr><th scope="col">Call</th><th scope="col">Reporting party</th><th scope="col">Location</th><th scope="col">Unit</th><th scope="col">Response</th><th scope="col">Age</th><th scope="col">Sex</th><th scope="col">CC / Notes</th><th scope="col">Nature of call</th><th scope="col">Resolution</th><th scope="col">Actions</th></tr></thead><tbody id="call-list"></tbody></table></div><datalist id="call-post-suggestions"></datalist>`;
     shell.prepend(dock);
     // Keep the same editable record when CSS presents a row as a mobile card.
@@ -118,8 +118,31 @@
     for (const heading of dock.querySelectorAll('thead th')) heading.setAttribute('role', 'columnheader');
     $('show-clinic-patients').checked = showClinicPatients;
     const globalDispatchControls = document.querySelector('.dispatch-mode-controls');
-    dock.querySelector('.call-console-actions').prepend(globalDispatchControls);
-
+    globalDispatchControls.querySelector('.dispatch-appearance').remove();
+    const displayMenu = document.createElement('details'); displayMenu.className = 'call-display-menu';
+    displayMenu.innerHTML = '<summary>Display</summary><div class="call-display-options"><label><input id="call-night-mode" type="checkbox" data-theme-toggle>Night mode</label></div>';
+    globalDispatchControls.insertBefore(displayMenu, $('dispatch-mode-toggle'));
+    dock.querySelector('.call-console-display').append(globalDispatchControls);
+    dock.querySelector('.call-console-actions').prepend($('dispatch-mode-undo'));
+    displayMenu.hidden = true;
+    $('call-night-mode').checked = document.documentElement.dataset.theme === 'night';
+    displayMenu.addEventListener('keydown', event => {
+        if (event.key !== 'Escape' || !displayMenu.open) return;
+        event.preventDefault(); event.stopPropagation(); displayMenu.open = false; displayMenu.querySelector('summary').focus();
+    });
+    document.addEventListener('click', event => { if (!displayMenu.contains(event.target)) displayMenu.open = false; });
+    function syncPostEditing() {
+        const editing = $('edit-posts-toggle').getAttribute('aria-pressed') === 'true';
+        $('dispatch-panel').classList.toggle('is-editing-posts', editing);
+        for (const button of $('field-locations').querySelectorAll('.remove-location')) button.hidden = !editing;
+        for (const select of $('field-locations').querySelectorAll('.post-name-select')) select.disabled = !editing;
+        for (const input of $('field-locations').querySelectorAll('.post-sign input')) input.readOnly = !editing;
+    }
+    $('edit-posts-toggle').addEventListener('click', () => {
+        const button = $('edit-posts-toggle'), editing = button.getAttribute('aria-pressed') !== 'true';
+        button.setAttribute('aria-pressed', String(editing)); button.textContent = editing ? 'Done editing' : 'Edit posts';
+        syncPostEditing();
+    });
 
     const dialog = document.createElement('dialog'); dialog.id = 'workspace-dialog'; dialog.className = 'workspace-dialog'; dialog.setAttribute('aria-labelledby', 'dialog-title'); document.body.append(dialog);
     const toast = document.createElement('div'); toast.id = 'workspace-toast'; toast.className = 'workspace-toast'; toast.hidden = true; toast.setAttribute('role', 'status'); toast.setAttribute('aria-live', 'polite'); document.body.append(toast);
@@ -138,6 +161,10 @@
         busy = value; content.inert = screen !== 'dispatch' || user?.role === 'viewer' || !current || current.status === 'closed' || !!syncView?.accessDenied;
         content.setAttribute('aria-busy', String(value));
         $('new-call').disabled = readonly(); $('new-event').disabled = value || user?.role !== 'supervisor' || mode === 'loading';
+        $('edit-posts-toggle').disabled = readonly();
+        if (readonly() && $('edit-posts-toggle').getAttribute('aria-pressed') === 'true') {
+            $('edit-posts-toggle').setAttribute('aria-pressed', 'false'); $('edit-posts-toggle').textContent = 'Edit posts'; syncPostEditing();
+        }
         $('event-select').disabled = value;
         $('new-show').disabled = value || user?.role !== 'supervisor' || mode === 'loading';
         for (const button of $('show-list').querySelectorAll('[data-open-show]')) button.disabled = value;
@@ -543,7 +570,7 @@
             if ($(`status-${team.id}`)) $(`status-${team.id}`).value = team.status;
             const calls = [...new Map(work.map(w => [w.call.id, w.call])).values()];
             const badge = $(team.id);
-            if (badge && calls.length) { const tag = document.createElement('span'); tag.className = 'unit-call-label'; tag.textContent = calls.map(c => '#' + c.number).join(': '); badge.append(tag); colorTeam(tag, team.id); }
+            if (badge && calls.length) { const tag = document.createElement('span'); tag.className = 'unit-call-label'; tag.textContent = `${calls.length === 1 ? 'Call' : 'Calls'} ${calls.map(c => '#' + c.number).join(', ')}`; badge.append(tag); colorTeam(tag, team.id); }
             const heading = document.querySelector(`[data-team-id="${CSS.escape(team.id)}"] th`);
             if (heading) for (const call of calls) { const tag = document.createElement('button'); tag.type = 'button'; tag.className = 'unit-call-label text-btn'; tag.dataset.openCall = call.id; tag.textContent = '#' + call.number; colorTeam(tag, team.id); heading.append(tag); }
             const side = document.querySelector(`[data-move-team="${CSS.escape(team.id)}"] .venue-unit-state`); if (side) side.textContent = state.label;
@@ -552,7 +579,7 @@
         }
         const available = teams.filter(t => C.teamState(current, t.id).color === 'green' && !['offduty', 'break'].includes(t.status) && !isFixedPost(t) && !isOnMealBreak(t)).length;
         document.querySelectorAll('[data-level-value]').forEach(n => { n.textContent = available; });
-        document.querySelectorAll('.level-meter').forEach(n => { n.dataset.empty = String(available === 0); });
+        document.querySelectorAll('.level-meter').forEach(n => { n.dataset.empty = String(available === 0); n.dataset.availabilityLevel = String(available); });
         const selected = selectedVenueTeam && current.board.teams.find(t => t.id === selectedVenueTeam);
         if (selected) { $('venue-selected-post').textContent = currentTeamLocation(selected.id); colorTeam($('venue-selected-name'), selected.id); colorTeam($('venue-selected-status'), selected.id); colorTeam($('venue-inspector'), selected.id); $('venue-selected-status').value = selected.status; }
         const picker = $('venue-team-picker'); colorTeam(picker, selected?.id);
@@ -766,7 +793,7 @@
         }
         void execute({ type: 'board.replace', data: JSON.parse(serializeBoard()) });
     };
-    renderBoard = function () { original.renderBoard(); decorateUnits(); renderAudit(); };
+    renderBoard = function () { original.renderBoard(); syncPostEditing(); decorateUnits(); renderAudit(); };
     renderVenueMap = function () { original.renderVenueMap(); decorateMap(); };
     renderVenueUnits = function () { original.renderVenueUnits(); decorateUnits(); };
     renderVenueInspector = function () { original.renderVenueInspector(); decorateUnits(); };
@@ -831,6 +858,8 @@
     };
     setDispatchMode = function (active, restoreFocus) {
         original.setDispatchMode(active, restoreFocus);
+        displayMenu.hidden = !active;
+        if (!active) displayMenu.open = false;
         (active && selectedVenue === 'bill-graham' ? $('venue-content') : shell).prepend(dock);
     };
 

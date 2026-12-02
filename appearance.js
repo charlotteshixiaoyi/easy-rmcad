@@ -15,6 +15,7 @@
         for (const button of document.querySelectorAll('[data-theme-choice]')) {
             button.setAttribute('aria-pressed', String(button.dataset.themeChoice === mode));
         }
+        for (const toggle of document.querySelectorAll('[data-theme-toggle]')) toggle.checked = mode === 'night';
     }
 
     let initialMode = 'night';
@@ -43,6 +44,14 @@
     } else {
         initializeAppearanceControls();
     }
+
+    // Delegation also covers display controls added by the dispatch workspace.
+    document.addEventListener('change', event => {
+        if (event.target?.getAttribute('data-theme-toggle') == null) return;
+        const mode = event.target.checked ? 'night' : 'light';
+        applyAppearance(mode);
+        try { localStorage.setItem(appearanceKey, mode); } catch { /* Keep the current mode for this session. */ }
+    });
 
     window.addEventListener('storage', event => {
         if (event.key === appearanceKey && (validMode(event.newValue) || event.newValue === null)) {

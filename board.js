@@ -522,6 +522,15 @@ function setBadgeLabel(badge, team) {
     badge.setAttribute('aria-label', badge.title);
 }
 
+function boardPostSymbol(kind = 'post') {
+    const shape = kind === 'fixed'
+        ? '<path d="M-4-5H4L2-1L5 2V3H1V8H-1V3H-5V2L-2-1Z" fill="currentColor"/>'
+        : kind === 'unassigned'
+            ? '<path d="m4 13 3-8h10l3 8v6H4Zm0 0h5l2 3h2l2-3h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>'
+            : '<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="10" r="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/>';
+    return `<svg class="post-symbol" viewBox="${kind === 'fixed' ? '-7 -7 14 18' : '0 0 24 24'}" width="18" height="20" aria-hidden="true">${shape}</svg>`;
+}
+
 function renderBoard() {
     renderVenueControls();
     const field = document.getElementById('field-locations');
@@ -542,6 +551,10 @@ function renderBoard() {
         section.addEventListener('drop', e => drop(e, 'field-zone', location.id));
         const header = document.createElement('div');
         header.className = 'location-header';
+        const sign = document.createElement('div');
+        sign.className = 'post-sign';
+        if (location.id !== 'pit-table-service') sign.innerHTML = boardPostSymbol(location.id === 'unassigned' ? 'unassigned' : 'post');
+        header.appendChild(sign);
         const isVenuePost = venuePosts.some(post => post.id === location.id);
         if (isVenuePost && selectedVenue === 'bill-graham') {
             const select = document.createElement('select');
@@ -549,12 +562,12 @@ function renderBoard() {
             select.setAttribute('aria-label', `Post name for ${location.name}`);
             select.innerHTML = billGrahamPostOptions(location.id);
             select.addEventListener('change', event => changeVenuePost(location.id, event.target.value));
-            header.appendChild(select);
+            sign.appendChild(select);
             section.classList.add('venue-board-post');
         } else if (builtInLocations.some(l => l.id === location.id) || isVenuePost) {
             const title = document.createElement('h3');
             title.textContent = location.name;
-            header.appendChild(title);
+            sign.appendChild(title);
         } else {
             const name = document.createElement('input');
             name.type = 'text'; name.value = location.name; name.maxLength = 60;
@@ -562,11 +575,12 @@ function renderBoard() {
             name.title = 'Edit post name';
             name.addEventListener('change', () => renameLocation(location.id, name.value));
             name.addEventListener('keydown', e => { if (e.key === 'Enter') name.blur(); });
-            header.appendChild(name);
+            sign.appendChild(name);
         }
         const count = document.createElement('span');
         count.className = 'location-count';
         const total = teams.filter(t => t.zone === 'field-zone' && boardLocationForTeam(t) === location.id).length;
+        section.dataset.empty = String(total === 0);
         count.textContent = `${total} unit${total !== 1 ? 's' : ''}`;
         header.appendChild(count);
         if (!builtInLocations.some(l => l.id === location.id) && (!isVenuePost || selectedVenue === 'bill-graham')) {
@@ -590,7 +604,8 @@ function renderBoard() {
                 subpost.className = 'fixed-subpost'; subpost.dataset.location = post.id; subpost.tabIndex = -1;
                 subpost.setAttribute('aria-label', `${post.name}, fixed post`);
                 const count = teams.filter(team => team.zone === 'field-zone' && team.location === post.id).length;
-                subpost.innerHTML = `<div class="location-header"><h4>${escapeHTML(post.name)}</h4>${post.id === 'venue-1-pit' ? `<select id="board-pit-side" class="pit-side-select" aria-label="Pit side">${pitSideOptions()}</select>` : ''}<span class="location-count">${count} unit${count === 1 ? '' : 's'}</span></div>`;
+                subpost.dataset.empty = String(count === 0);
+                subpost.innerHTML = `<div class="location-header"><div class="post-sign">${boardPostSymbol('fixed')}<h4>${escapeHTML(post.name)}</h4></div>${post.id === 'venue-1-pit' ? `<select id="board-pit-side" class="pit-side-select" aria-label="Pit side">${pitSideOptions()}</select>` : ''}<span class="location-count">${count} unit${count === 1 ? '' : 's'}</span></div>`;
                 subpost.querySelector('.pit-side-select')?.addEventListener('change', event => changePitSide(event.target.value, event.target.id));
                 const postGrid = document.createElement('div');
                 postGrid.className = 'badge-grid';
@@ -666,6 +681,7 @@ function renderBoard() {
         && !isFixedPost(t) && !isOnMealBreak(t)).length;
     document.querySelectorAll('.level-meter').forEach(meter => {
         meter.dataset.empty = String(roamingCount === 0);
+        meter.dataset.availabilityLevel = String(roamingCount);
         const value = meter.querySelector('[data-level-value]');
         if (value.textContent !== String(roamingCount)) value.textContent = roamingCount;
     });
@@ -675,6 +691,7 @@ function renderBoard() {
     }
     document.getElementById('field-count').textContent = `${fieldCount} unit${fieldCount !== 1 ? 's' : ''}`;
     document.getElementById('clinic-count').textContent = `${clinicCount} unit${clinicCount !== 1 ? 's' : ''}`;
+    document.getElementById('clinic-zone').dataset.empty = String(clinicCount === 0);
     updateUndoControls();
 }
 function refresh() { hideCallActions(); renderBoard(); renderVenue(); saveBoard(); }

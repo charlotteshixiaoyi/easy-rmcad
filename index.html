@@ -9,16 +9,16 @@
     <link rel="icon" href="./dispatch.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="./dispatch-192.png">
     <link rel="manifest" href="./manifest.webmanifest">
-    <script src="./appearance.js?v=27"></script>
-    <link rel="stylesheet" href="./board.css?v=29">
-    <script src="./board.js?v=32" defer></script>
-    <link rel="stylesheet" href="./workspace.css?v=13">
+    <script src="./appearance.js?v=28"></script>
+    <link rel="stylesheet" href="./board.css?v=33">
+    <script src="./board.js?v=34" defer></script>
+    <link rel="stylesheet" href="./workspace.css?v=16">
     <script src="./vendor/yjs.js?v=1" defer></script>
     <script src="./note-crdt.js?v=1" defer></script>
     <script src="./dispatch-core.js?v=5" defer></script>
     <script src="./offline-store.js?v=1" defer></script>
     <script src="./sync-engine.js?v=1" defer></script>
-    <script src="./workspace.js?v=13" defer></script>
+    <script src="./workspace.js?v=17" defer></script>
 </head>
 <body class="is-show-menu">
     <header class="masthead">
@@ -40,18 +40,31 @@
         </div>
     </header>
     <main class="wrap">
-        <div class="action-bar">
-            <form class="controls" id="team-form">
-                <div class="input-field">
-                    <label for="newTeamInput">Call sign</label>
-                    <input type="text" id="newTeamInput" maxlength="40" autocomplete="off" required>
-                </div>
-                <button type="submit" class="primary-btn"><span aria-hidden="true">+</span> Add unit</button>
-                <button type="button" id="undo-button" class="secondary-btn" disabled title="Undo last change (Ctrl/Cmd+Z)">Undo</button>
-            </form>
+        <section class="action-bar board-setup-strip" aria-labelledby="board-setup-title">
+            <div class="board-setup-heading"><h2 id="board-setup-title">Board setup</h2><span id="save-indicator" role="status" hidden></span><button type="button" id="edit-posts-toggle" class="setup-edit-button" aria-pressed="false" aria-controls="field-locations">Edit posts</button></div>
+            <div class="board-add-controls">
+                <form class="controls" id="team-form">
+                    <div class="input-field">
+                        <label for="newTeamInput">Call sign</label>
+                        <input type="text" id="newTeamInput" placeholder="Call sign" maxlength="40" autocomplete="off" required>
+                    </div>
+                    <button type="submit" class="primary-btn"><span aria-hidden="true">+</span> Add unit</button>
+                </form>
+                <form class="location-form" id="location-form">
+                    <div class="input-field" id="custom-post-field">
+                        <label for="newLocationInput">Post name</label>
+                        <input type="text" id="newLocationInput" placeholder="Post name" maxlength="60" autocomplete="off" required>
+                    </div>
+                    <div class="input-field" id="venue-post-field" hidden>
+                        <label for="newVenuePostSelect">Post name</label>
+                        <select id="newVenuePostSelect"></select>
+                    </div>
+                    <button type="submit" class="secondary-btn"><span aria-hidden="true">+</span> Add post</button>
+                </form>
+                <button type="button" id="undo-button" class="secondary-btn" disabled hidden title="Undo last change (Ctrl/Cmd+Z)">Undo</button>
+            </div>
             <p id="form-error" class="form-error" role="alert" hidden></p>
-            <span id="save-indicator" role="status" hidden></span>
-        </div>
+        </section>
         <div class="view-tabs" role="tablist" aria-label="Dispatch view">
             <button type="button" id="dispatch-tab" class="view-tab" role="tab" aria-selected="true" aria-controls="dispatch-panel">Dispatch board</button>
             <button type="button" id="venue-tab" class="view-tab" role="tab" aria-selected="false" aria-controls="venue-panel" tabindex="-1"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>Venue 3D</button>
@@ -60,20 +73,9 @@
         <div class="main-layout">
             <section class="zone-container" id="field-zone" aria-labelledby="field-title">
                 <div class="zone-title">
-                    <h2 id="field-title">Field units</h2>
+                    <h2 id="field-title">Unit Field Locations</h2>
                     <span class="team-count" id="field-count">0 units</span>
                 </div>
-                <form class="location-form" id="location-form">
-                    <div class="input-field" id="custom-post-field">
-                        <label for="newLocationInput">Post name</label>
-                        <input type="text" id="newLocationInput" maxlength="60" autocomplete="off" required>
-                    </div>
-                    <div class="input-field" id="venue-post-field" hidden>
-                        <label for="newVenuePostSelect">Post name</label>
-                        <select id="newVenuePostSelect"></select>
-                    </div>
-                    <button type="submit" class="secondary-btn"><span aria-hidden="true">+</span> Add post</button>
-                </form>
                 <div id="field-locations" class="field-locations"></div>
             </section>
             <div class="clinic-column">
