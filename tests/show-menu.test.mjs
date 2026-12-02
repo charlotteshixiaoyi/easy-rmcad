@@ -66,10 +66,11 @@ test('show creation offers all default venues and preserves a typed custom venue
     for (const [index, venueName] of [...venues, 'Warehouse Studio'].entries()) {
         if (h.el('show-menu').hidden) await h.click('#shows-home');
         await h.click('#new-show');
-        const form = h.el('event-form'), input = form.querySelector('[name="venueName"]');
-        assert.equal(input.getAttribute('list'), 'event-venue-options');
-        for (const venue of venues) assert.ok(form.querySelectorAll('#event-venue-options option').some(option => option.value === venue));
-        assert.match(form.textContent, /Choose a venue or type your own/);
+        const form = h.el('event-form'), select = form.querySelector('select[name="venueName"]');
+        assert.ok(select);
+        for (const venue of venues) assert.ok(select.querySelectorAll('option').some(option => option.value === venue));
+        assert.ok(select.querySelector('[value="__custom__"]'));
+        assert.equal(form.querySelector('[data-custom-venue-field]').hidden, true);
         await h.submit('event-form', { name: 'Venue test ' + index, date: '2026-12-08', venueName });
         assert.equal(h.training.events.at(-1).venueName, venueName);
         await h.click('#shows-home');
@@ -80,12 +81,35 @@ test('show creation offers all default venues and preserves a typed custom venue
     await chooseVenue(reloaded, 'Warehouse Studio'); assert.equal(rows(reloaded).length, 1);
 });
 
+test('custom venues can be entered, changed back to a preset, and edited later', async () => {
+    const h = await harness(undefined, { showMenu: true });
+    await h.click('#new-show');
+    let form = h.el('event-form'), select = form.querySelector('[name="venueName"]'), custom = form.querySelector('[name="customVenueName"]');
+    select.value = '__custom__'; await select.fire('change').done;
+    assert.equal(form.querySelector('[data-custom-venue-field]').hidden, false);
+    assert.equal(custom.disabled, false); assert.equal(custom.required, true);
+    await h.submit('event-form', { name: 'Custom hall show', customVenueName: '  ' });
+    assert.match(h.el('dialog-error').textContent, /Enter a custom venue name/);
+    select.value = 'Fox Theater'; await select.fire('change').done;
+    assert.equal(form.querySelector('[data-custom-venue-field]').hidden, true);
+    assert.equal(custom.disabled, true); assert.equal(custom.required, false);
+    select.value = '__custom__'; await select.fire('change').done;
+    await h.submit('event-form', { customVenueName: '  Warehouse Studio  ' });
+    assert.equal(h.training.events.at(-1).venueName, 'Warehouse Studio');
+    await h.click('[data-event-tool="edit"]');
+    form = h.el('event-form'); select = form.querySelector('[name="venueName"]');
+    assert.equal(select.value, 'Warehouse Studio');
+    await h.submit('event-form', { name: 'Updated show name' });
+    assert.equal(h.training.events.at(-1).name, 'Updated show name');
+    assert.equal(h.training.events.at(-1).venueName, 'Warehouse Studio');
+});
+
 test('empty show menus keep manager creation and top logout available', async () => {
     for (const role of ['supervisor', 'viewer']) {
         const { fetcher } = mockApi(role, []), h = await harness(fetcher, { showMenu: true });
         assert.equal(h.el('show-menu').hidden, false); assert.equal(rows(h).length, 0);
         assert.equal(h.el('new-show').hidden, role !== 'supervisor'); assert.equal(h.el('signout-action').hidden, false);
-        assert.match(h.el('show-menu-empty').textContent, role === 'supervisor' ? /Create a show/ : /Ask a manager/);
+        assert.match(h.el('show-menu-empty').textContent, role === 'supervisor' ? /Create a show/ : /Shows created by a manager/);
         await h.click('#signout-action'); assert.ok(h.el('login-form')); assert.equal(h.el('show-menu').hidden, true);
     }
 });
@@ -108,18 +132,17 @@ test('show names and custom venues are rendered as text', async () => {
     assert.ok(h.el('show-list').textContent.includes(unsafe.name)); assert.ok(h.el('show-list').textContent.includes(unsafe.venueName));
 });
 
-test('the real backend lists only assigned shows for dispatchers and viewers', async t => {
+test('dispatchers and viewers see every show and newly created shows refresh automatically', async t => {
     const app = await createApplication({ secureCookies: false }); t.after(() => app.close());
     const manager = await app.store.bootstrap('menu-manager', 'Synthetic-menu-password-123');
     app.store.run('UPDATE users SET must_change_password = 0 WHERE id = ?', manager.id);
     const create = name => app.store.createEvent(manager.id, { requestId: randomUUID(), meta: { name, venueName: 'Fox Theater', date: '2026-12-01' }, board: { teams: [], locations: [], notes: '' } }).event;
-    const assigned = create('Assigned show'); create('Private show');
+    const first = create('First show'), second = create('Second show');
     await new Promise(resolve => app.server.listen(0, '127.0.0.1', resolve));
     const base = `http://127.0.0.1:${app.server.address().port}`, accounts = [];
     for (const role of ['dispatcher', 'viewer']) {
         const account = await app.store.createUser(manager.id, { username: 'menu-' + role, role }); accounts.push(account);
     }
-    app.store.setAccess(manager.id, assigned.id, accounts.map(account => account.user.id));
     for (const account of accounts) {
         let cookie = '';
         const fetcher = async (url, options = {}) => { const response = await fetch(new URL(url, base + '/'), { ...options, headers: { ...options.headers, ...(cookie ? { Cookie: cookie } : {}) } }); const next = response.headers.get('set-cookie'); if (next) cookie = next.split(';')[0]; return response; };
@@ -127,10 +150,18 @@ test('the real backend lists only assigned shows for dispatchers and viewers', a
         await h.submit('login-form', { username: account.user.username, password: account.temporaryPassword });
         assert.ok(h.el('password-form')); assert.equal(h.el('show-menu').hidden, true);
         await h.submit('password-form', { currentPassword: account.temporaryPassword, password: 'Synthetic-selected-password-456', confirmation: 'Synthetic-selected-password-456' });
-        assert.equal(h.el('show-menu').hidden, false); assert.equal(rows(h).length, 1);
-        assert.match(h.el('show-list').textContent, /Assigned show/); assert.ok(!h.el('show-list').textContent.includes('Private show'));
-        await h.click(`[data-open-show="${assigned.id}"]`);
-        assert.equal(h.el('new-call').disabled, account.user.role === 'viewer');
+        assert.equal(h.el('show-menu').hidden, false);
+        for (const show of [first, second]) assert.ok(rows(h).some(row => row.textContent.includes(show.name)));
+        const added = create('New show for ' + account.user.role);
+        assert.ok(!rows(h).some(row => row.textContent.includes(added.name)));
+        await h.tick();
+        assert.ok(rows(h).some(row => row.textContent.includes(added.name)));
+        for (const show of [first, second, added]) {
+            await h.click(`[data-open-show="${show.id}"]`);
+            assert.equal(h.el('event-select').value, show.id);
+            assert.equal(h.el('new-call').disabled, account.user.role === 'viewer');
+            await h.click('#shows-home');
+        }
         await h.click('#signout-action'); assert.ok(h.el('login-form')); assert.equal(h.el('show-menu').hidden, true);
     }
 });

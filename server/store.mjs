@@ -165,7 +165,7 @@ export class Store {
     event(id, userId) {
         const user = this.user(userId);
         const row = this.get('SELECT data FROM events WHERE id = ?', id);
-        check(user?.active && !user.must_change_password && row && (user.role === 'supervisor' || this.get('SELECT 1 FROM event_access WHERE event_id = ? AND user_id = ?', id, userId)), 404, 'Event unavailable or access removed.');
+        check(user?.active && !user.must_change_password && roles.includes(user.role) && row, 404, 'Event unavailable.');
         return JSON.parse(row.data);
     }
     snapshot(id, userId) {
@@ -173,7 +173,8 @@ export class Store {
     }
     events(userId) {
         const user = this.user(userId);
-        const rows = user.role === 'supervisor' ? this.all('SELECT data FROM events') : this.all('SELECT events.data FROM events JOIN event_access ON events.id = event_access.event_id WHERE user_id = ?', userId);
+        check(user?.active && !user.must_change_password && roles.includes(user.role), 403, 'Sign in to view shows.');
+        const rows = this.all('SELECT data FROM events');
         return rows.map(r => { const e = JSON.parse(r.data); return { id: e.id, name: e.name, date: e.date, venueName: e.venueName, status: e.status, revision: e.revision }; });
     }
     requestId(id) { check(typeof id === 'string' && /^[a-zA-Z0-9_-]{8,100}$/.test(id), 400, 'A unique request ID is required.'); }
@@ -216,19 +217,6 @@ export class Store {
             this.run('INSERT INTO event_audit(event_id,data) VALUES(?,?)', id, JSON.stringify({ ...result.audit, at: receivedAt, ...(occurredAt ? { occurredAt } : {}), requestId: input.requestId }));
             this.run('INSERT INTO receipts VALUES(?,?,?,?)', userId, input.requestId, id, fingerprint);
             return this.snapshot(id, userId);
-        });
-    }
-    setAccess(actorId, eventId, userIds) {
-        return this.transaction(() => {
-            this.requireManager(actorId); this.event(eventId, actorId);
-            check(Array.isArray(userIds) && userIds.length <= 1000 && userIds.every(id => typeof id === 'string'), 400, 'Choose valid user accounts.');
-            const unique = [...new Set(userIds)];
-            for (const id of unique) { const user = this.user(id); check(user?.active && user.role !== 'supervisor', 400, 'Choose active dispatcher or viewer accounts.'); }
-            const before = this.all('SELECT user_id FROM event_access WHERE event_id = ?', eventId).map(r => r.user_id);
-            this.run('DELETE FROM event_access WHERE event_id = ?', eventId);
-            for (const id of unique) this.run('INSERT INTO event_access VALUES(?,?)', eventId, id);
-            this.log(actorId, 'event.access', { eventId, before, after: unique });
-            return { userIds: unique };
         });
     }
     close() { this.db.close(); }

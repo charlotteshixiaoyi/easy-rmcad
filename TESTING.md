@@ -6,7 +6,7 @@ The automated checks cover call-record rules, assignments, response history, cli
 
 `npm run test:access` runs the shared-backend checks separately. It tests real
 HTTP requests, temporary-password rotation, manager-only account administration,
-event access, viewer write denial, CSRF and origin checks, session revocation,
+access to all shows by role, viewer write denial, CSRF and origin checks, session revocation,
 duplicate-action prevention, access audit records, and database persistence.
 The manager UI is also exercised against that server through the in-memory DOM.
 These checks are included in `npm test` and use only synthetic records.
@@ -24,7 +24,7 @@ Run `npm run dev` and open http://localhost:8080.
 - Activate 911 with no EMS details entered. It should stay in place. Enter details through More when needed.
 - Add a supporting resource task, change the unit's map location, and check Resources options. Complete the task and check remaining workload colors and Level.
 - Check search, open and closed filters, clinic visibility, history, print, and event backups.
-- In shared mode, check Manage users, creating each role, disabling and re-enabling an account, resetting a password, and assigning and removing event access. Confirm that a dispatcher and viewer cannot see manager controls. Check the user dialog at phone widths as well as desktop widths.
+- In shared mode, check Manage users, creating each role, disabling and re-enabling an account, and resetting a password. Confirm every dispatcher can dispatch every show and every viewer can view every show. Create another show while those accounts have the menu open and check that it appears automatically. Confirm that dispatchers and viewers cannot see manager controls. Check the user dialog at phone widths as well as desktop widths.
 
 The functional checks use an in-memory DOM. They do not verify browser layout. A live browser preview was unavailable in the editing environment for this package.
 

@@ -849,3 +849,21 @@
 
 .has-workspace #call-dock .row-age { padding-inline: 1px; }
 .has-workspace #call-dock .row-sex { padding-left: 3px; padding-right: 14px; background-size: 8px 6px; background-position: right 3px center; }
+
+/* Show details use aligned, understated fields in both desktop and mobile layouts. */
+#event-form .form-grid { align-items: start; }
+#event-form label { align-content: start; min-width: 0; }
+.has-workspace #workspace-dialog #event-form :is(input,select) {
+    box-sizing: border-box; width: 100%; min-width: 0; height: 44px; min-height: 44px;
+    margin: 0; padding: 10px 4px; font: 400 1rem/1.4 system-ui, sans-serif;
+    color: var(--ink); background: transparent; border: 0;
+    border-bottom: 1px solid var(--line-strong); border-radius: 0;
+}
+#event-form .event-venue-picker { display: block; position: relative; height: 44px; }
+#event-form .event-venue-picker::after {
+    content: ''; position: absolute; right: 8px; top: 17px; width: 7px; height: 7px;
+    border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted);
+    transform: rotate(45deg); pointer-events: none;
+}
+.has-workspace #workspace-dialog #event-form select { appearance: none; padding-right: 28px; }
+.has-workspace #workspace-dialog #event-form option { color: var(--ink); background: var(--surface); }

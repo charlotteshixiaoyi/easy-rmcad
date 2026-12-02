@@ -16,7 +16,7 @@ npm start
 Open http://127.0.0.1:8080. Setup prints one temporary password. The first sign-in
 requires choosing a new password of 12 to 256 characters before event data is
 available. Signed-in users land on the Shows menu, where they can filter by
-venue and click Dispatch to open an accessible show. Log out is in the top
+venue and click Dispatch to open a show. Log out is in the top
 navigation. Setup refuses to add another initial manager to a configured
 database. Add subsequent managers through Manage users.
 
@@ -30,18 +30,18 @@ and environment files are ignored by git.
 2. Add a username and select Manager, Dispatcher, or Viewer.
 3. Share the generated temporary password directly with that person. This app
    does not send messages or email.
-4. Create a show with **New show**, or open one with **Dispatch**, then choose **Event tools → Manage event access**.
-5. Check the dispatchers and viewers who should have access and save.
+4. Create a show with **New show**, or open one with **Dispatch**.
 
-Managers can open every event and manage all accounts. Dispatchers can edit calls
-and unit boards in assigned events. Viewers can read assigned events and their
-history. All users with event access can download its records; an export
-restriction is not a separate permission in this version.
+Managers manage all shows and accounts. Every dispatcher can dispatch every
+show, including editing calls and unit boards. Every viewer can view every show
+and its history. All three roles can download show records. Existing and new
+shows appear automatically in the menu for every active account after sign-in
+and any required password change.
 
 Managers can change roles, disable or re-enable accounts, and reset passwords.
-Disabling an account preserves its historical authorship and event assignments.
-Re-enabling it restores those assignments. Roles, passwords, and event access
-are checked by the server. Changing a role, disabling an account, or resetting
+Disabling an account preserves its historical authorship. Re-enabling it
+restores access according to its current role. Roles and passwords are checked
+by the server. Changing a role, disabling an account, or resetting
 a password signs that account out of its existing sessions.
 
 A manager cannot disable or demote their own account. Another manager must do
@@ -50,7 +50,8 @@ password through **Event tools → Change password**. Password changes rotate
 the current session and sign out other sessions.
 
 Access history records who created an account, changed its role or status,
-reset or changed a password, or changed event access. Passwords, password
+reset or changed a password. Earlier show-access changes remain in the history.
+Passwords, password
 hashes, session cookies, and CSRF tokens are excluded from this history and
 account-list responses. Passwords are stored as salted scrypt hashes.
 
@@ -74,7 +75,7 @@ cookies with Secure enabled for HTTPS. Non-loopback HTTP origins are rejected
 by the startup script. Session lifetime is 12 hours. Public registration and
 default passwords are not provided.
 
-Account management and access changes require a server connection. A revoked
+Account management and role changes require a server connection. A revoked
 account cannot make further requests using an old session. Cached work on a
 disconnected device cannot be remotely revoked instantly. The app rechecks
 permissions when reconnecting and retains rejected local edits for review or
@@ -86,9 +87,9 @@ needed to work offline. Clearing browser storage removes unuploaded work.
 ## API
 
 Mutation requests use JSON. Authenticated mutations require the session's
-`X-CSRF-Token`. The server checks the current user's role and event assignment
-independently of anything the browser sends. Events outside a user's access
-return 404 without event data.
+`X-CSRF-Token`. The server checks the current user's role and active status
+independently of anything the browser sends. All signed-in accounts that have
+completed any required password change can read every show.
 
 | Method | Path | Permission |
 | --- | --- | --- |
@@ -100,14 +101,16 @@ return 404 without event data.
 | PATCH | `/api/users/:id` | Manager |
 | POST | `/api/users/:id/password-reset` | Manager, for another account |
 | GET | `/api/access-audit` | Manager; latest 200 entries |
-| GET | `/api/events` | Only events the user can access |
+| GET | `/api/events` | All shows for signed-in users |
 | POST | `/api/events` | Manager |
-| GET | `/api/events/:id` | Event access |
-| POST | `/api/events/:id/actions` | Dispatcher with event access, or manager |
-| GET, PUT | `/api/events/:id/access` | Manager |
-| GET | `/api/events/:id/export` | Event access |
-| GET | `/api/events/:id/audit` | Event access |
-| GET | `/api/events/:id/calls/:callId/audit` | Event access |
+| GET | `/api/events/:id` | Signed-in user |
+| POST | `/api/events/:id/actions` | Dispatcher or manager |
+| GET | `/api/events/:id/export` | Signed-in user |
+| GET | `/api/events/:id/audit` | Signed-in user |
+| GET | `/api/events/:id/calls/:callId/audit` | Signed-in user |
+
+The retired `/api/events/:id/access` route returns 410 to managers with a message
+to use account roles. Existing per-show grant rows are preserved and ignored.
 
 Event metadata, closing, and reopening require manager access. Actions use the
 existing `DispatchCore` validation on the server. Event changes, audit entries,

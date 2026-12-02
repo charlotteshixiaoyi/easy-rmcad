@@ -10,7 +10,7 @@ async function waitFor(fn) {
     while (!fn()) { assert.ok(Date.now() < limit, 'UI did not become ready'); await new Promise(resolve => setTimeout(resolve, 10)); }
 }
 
-test('manager UI creates accounts, changes access, resets passwords and assigns events against the real backend', async t => {
+test('manager UI creates accounts, changes roles, resets passwords and creates shared shows against the real backend', async t => {
     const app = await createApplication({ secureCookies: false });
     await app.store.bootstrap('manager', firstPassword);
     await new Promise(resolve => app.server.listen(0, '127.0.0.1', resolve)); t.after(() => app.close());
@@ -46,11 +46,10 @@ test('manager UI creates accounts, changes access, resets passwords and assigns 
     await h.click('[data-close-dialog]');
     await h.click('#new-event');
     await h.submit('event-form', { name: 'Manager UI event', date: '2026-12-01', venueName: 'Test venue' });
-    await h.click('[data-event-tool="access"]');
-    const access = h.document.querySelector(`[name="userIds"][value="${account.id}"]`); assert.ok(access); access.checked = true;
-    await h.submit('access-form');
+    await waitFor(() => app.store.all('SELECT id FROM events').length === 1);
     const id = app.store.all('SELECT id FROM events')[0].id;
-    assert.equal(app.store.all('SELECT user_id FROM event_access WHERE event_id = ?', id)[0].user_id, account.id);
+    assert.equal(app.store.all('SELECT user_id FROM event_access WHERE event_id = ?', id).length, 0);
+    assert.equal(h.document.querySelector('[data-event-tool="access"]'), null);
     assert.equal(h.el('workspace-dialog').open, false);
     await h.click('[data-event-tool="logout"]');
     assert.ok(h.el('login-form')); assert.equal(h.el('manage-users-action').hidden, true);
@@ -61,7 +60,7 @@ test('dispatcher and viewer interfaces hide manager controls', async () => {
         const h = await harness(async url => ({ ok: true, status: 200, json: async () => url.endsWith('/session') ? { mode: 'shared', authenticated: true, user: { id: 'test-account', username: role, role }, csrf: 'synthetic' } : { events: [] } }));
         await waitFor(() => h.el('connection-state').textContent === role);
         assert.equal(h.el('manage-users-action').hidden, true);
-        assert.equal(h.el('event-access-action').hidden, true);
+        assert.equal(h.el('event-access-action'), null);
         assert.equal(h.el('new-event').disabled, true);
         assert.equal(h.el('change-password-action').hidden, false);
     }

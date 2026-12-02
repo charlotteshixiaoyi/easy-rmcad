@@ -86,7 +86,7 @@
     strip.innerHTML = `<div class="event-picker"><label for="event-select">Event</label><select id="event-select" aria-label="Select event"><option>Loading events…</option></select><span id="event-caption"></span></div>
         <label class="year-filter">Year<select id="event-year" aria-label="Filter event year"><option value="all">All years</option></select></label>
         <div class="event-buttons"><button id="new-event" class="secondary-btn" type="button">New event</button><details id="event-menu" class="event-menu"><summary>Event tools</summary><div>
-        <button type="button" data-event-tool="edit" id="event-edit-action">Event details</button><button type="button" data-event-tool="status" id="event-status-action">Close event</button><button type="button" data-event-tool="access" id="event-access-action" hidden>Manage event access</button>
+        <button type="button" data-event-tool="edit" id="event-edit-action">Event details</button><button type="button" data-event-tool="status" id="event-status-action">Close event</button>
         <button type="button" data-event-tool="users" id="manage-users-action" hidden>Manage users</button><button type="button" data-event-tool="password" id="change-password-action" hidden>Change password</button>
         <button type="button" data-event-tool="export">Download event backup</button><button type="button" data-event-tool="csv">Export calls as CSV</button><button type="button" data-event-tool="import" id="training-import-action">Restore training backup</button><button type="button" data-event-tool="example" id="training-example-action">New training example</button>
         </div></details></div>
@@ -204,11 +204,10 @@
         $('event-year').value = years.includes(year) ? year : 'all';
         const visible = eventList.filter(e => year === 'all' || e.date.startsWith(year) || e.id === current?.id).sort((a, b) => b.date.localeCompare(a.date));
         $('event-select').innerHTML = visible.length ? visible.map(e => `<option value="${esc(e.id)}"${current?.id === e.id ? ' selected' : ''}>${esc(e.name)}${e.status === 'closed' ? ': Closed' : ''}</option>`).join('') : '<option value="">No events available</option>';
-        $('event-caption').textContent = current ? `${current.date}: ${current.venueName || 'Venue not set'}${current.status === 'closed' ? ': Closed' : ''}` : user?.role === 'viewer' ? 'Ask a supervisor for event access.' : 'Create an event to begin.';
+        $('event-caption').textContent = current ? `${current.date}: ${current.venueName || 'Venue not set'}${current.status === 'closed' ? ': Closed' : ''}` : 'Choose a show to begin.';
         $('event-status-action').textContent = current?.status === 'closed' ? 'Reopen event' : 'Close event';
         $('event-status-action').hidden = user?.role !== 'supervisor';
         $('event-edit-action').hidden = user?.role !== 'supervisor';
-        $('event-access-action').hidden = mode !== 'shared' || user?.role !== 'supervisor';
         $('manage-users-action').hidden = mode !== 'shared' || user?.role !== 'supervisor';
         $('change-password-action').hidden = mode !== 'shared' || !user;
         $('signout-action').hidden = mode !== 'shared';
@@ -251,7 +250,7 @@
         $('show-menu-count').textContent = `${shows.length} ${shows.length === 1 ? 'show' : 'shows'}`;
         $('new-show').hidden = user?.role !== 'supervisor';
         $('show-menu-empty').hidden = !!shows.length;
-        $('show-menu-empty').textContent = eventList.length ? 'No shows match this venue.' : user?.role === 'supervisor' ? 'Create a show to get started.' : 'No shows available. Ask a manager for event access.';
+        $('show-menu-empty').textContent = eventList.length ? 'No shows match this venue.' : user?.role === 'supervisor' ? 'Create a show to get started.' : 'No shows yet. Shows created by a manager will appear here.';
         $('show-menu-connection').hidden = mode !== 'shared' || (!syncView?.authRequired && syncView?.status !== 'offline');
         $('show-menu-connection').querySelector('span').textContent = syncView?.authRequired ? 'Sign in to sync your saved changes.' : 'Offline. Saved shows are available on this device.';
         $('show-menu-connection').querySelector('button').hidden = !syncView?.authRequired;
@@ -633,8 +632,8 @@
     function openEventForm(edit = false) {
         if (busy || user?.role !== 'supervisor') return;
         const e = edit ? current : { name: '', date: today(), venueName: 'Bill Graham Civic Auditorium' }; if (!e) return;
-        const venues = [...new Set([...DEFAULT_VENUES, ...eventList.map(event => event.venueName).filter(Boolean)])];
-        openDialog(edit ? 'Show details' : 'New show', `<form id="event-form" data-edit="${edit}"><fieldset><div class="form-grid"><label class="span-two">Show name<input name="name" required maxlength="100" value="${esc(e.name)}"></label><label>Date<input name="date" type="date" required value="${esc(e.date)}"></label><label>Venue<input name="venueName" list="event-venue-options" maxlength="100" value="${esc(e.venueName)}"><datalist id="event-venue-options">${venues.map(name => `<option value="${esc(name)}"></option>`).join('')}</datalist><span class="field-hint">Choose a venue or type your own.</span></label>${[['callTime', 'Call time'], ['showTime', 'Show time'], ['showEndTime', 'Show end'], ['medicalEndTime', 'Medical end']].map(([key, label]) => `<label>${label}<input name="${key}" type="time" value="${esc(e[key] || '')}"></label>`).join('')}</div><div class="dialog-actions"><button type="button" class="secondary-btn" data-close-dialog>Cancel</button><button type="submit" class="primary-btn">${edit ? 'Save show details' : 'Create show'}</button></div></fieldset></form>`, 'event');
+        const venues = [...new Set([...DEFAULT_VENUES, e.venueName, ...eventList.map(event => event.venueName)].filter(Boolean))];
+        openDialog(edit ? 'Show details' : 'New show', `<form id="event-form" data-edit="${edit}"><fieldset><div class="form-grid"><label class="span-two">Show name<input name="name" required maxlength="100" value="${esc(e.name)}"></label><label>Date<input name="date" type="date" required value="${esc(e.date)}"></label><label>Venue<span class="event-venue-picker"><select name="venueName" data-event-venue><option value=""${!e.venueName ? ' selected' : ''}>Select a venue</option>${venues.map(name => `<option value="${esc(name)}"${e.venueName === name ? ' selected' : ''}>${esc(name)}</option>`).join('')}<option value="__custom__">Custom venue…</option></select></span></label><label class="span-two" data-custom-venue-field hidden>Custom venue name<input name="customVenueName" maxlength="100" disabled></label>${[['callTime', 'Call time'], ['showTime', 'Show time'], ['showEndTime', 'Show end'], ['medicalEndTime', 'Medical end']].map(([key, label]) => `<label>${label}<input name="${key}" type="time" value="${esc(e[key] || '')}"></label>`).join('')}</div><div class="dialog-actions"><button type="button" class="secondary-btn" data-close-dialog>Cancel</button><button type="submit" class="primary-btn">${edit ? 'Save show details' : 'Create show'}</button></div></fieldset></form>`, 'event');
     }
     function blankBoard(venueName = '') {
         const venue = eventVenue(venueName);
@@ -951,11 +950,6 @@
         printSheet.innerHTML = `<h1>${esc(current.name)}: Call #${c.number}</h1><p>${esc(current.date)}: ${esc(current.venueName)}: ${inClinicCare(c) ? 'In clinic care' : C.STAGES[c.stage]}</p><h2>Call details</h2><p>Reporting party: ${esc(c.reporter)}</p><p>Location: ${esc(c.location)}</p><p>Age: ${c.patient.age === '' ? 'Unknown' : esc(c.patient.age)}: Sex: ${esc(c.patient.sex)}</p><p>CC / Notes: ${esc(c.patient.chiefComplaint)}</p><p>Nature of call: ${esc(c.nature)}</p><p>Outcome / resolution: ${esc(c.resolution || 'Not recorded')}</p><p>Transport destination: ${esc(C.effectiveDestination(c) || 'Not recorded')}</p>${ems}<h2>Assignments and response history</h2>${assignments}<h2>Supporting resource tasks</h2>${tasks}${c.resources?.length ? '<p>Earlier unassigned requests: ' + esc(c.resources.join(', ')) + '</p>' : ''}<h2>First recorded times (UTC)</h2>${Object.entries(c.timestamps).map(([k, n]) => `<p>${esc(k)}: ${recordTime(n)}</p>`).join('')}<h2>Activity (UTC)</h2>${entries.map(a => `<p>${recordTime(a.at)}: ${esc(a.actor)}: ${esc(a.message)}</p>`).join('')}`;
         window.print();
     }
-    async function accessDialog() {
-        if (!current || mode !== 'shared' || user.role !== 'supervisor') return;
-        const [accounts, grants] = await Promise.all([api('users'), api(`events/${encodeURIComponent(current.id)}/access`)]);
-        openDialog('Event access', `<p>Choose who can open ${esc(current.name)}. Managers can access every event.</p><form id="access-form"><fieldset class="stack-form">${accounts.users.filter(u => u.role !== 'supervisor' && u.active !== false).map(u => `<label class="checkbox-label"><input name="userIds" type="checkbox" value="${esc(u.id)}"${grants.userIds.includes(u.id) ? ' checked' : ''}>${esc(u.username)} <span class="detail-meta">${esc(roleLabel(u.role))}</span></label>`).join('') || '<p>Create dispatcher or viewer accounts in Manage users first.</p>'}<div class="dialog-actions"><button type="button" class="secondary-btn" data-close-dialog>Cancel</button><button type="submit" class="primary-btn">Save access</button></div></fieldset></form>`, 'access');
-    }
     function reviewConflicts() {
         const conflicts = queue.filter(entry => entry.status === 'conflict');
         const official = activeEngine?.state.confirmed;
@@ -985,7 +979,7 @@
             if (entry.action === 'event.access') return `${eventList.find(e => e.id === d.eventId)?.name || 'Event'}: event access set for ${names(d.after)}`;
             return `Set up manager ${name}`;
         };
-        openDialog('Manage users', `<p>Managers manage accounts and all events. Dispatchers edit assigned events. Viewers can read assigned events. Choose event access from Event tools.</p>
+        openDialog('Manage users', `<p>Managers manage accounts and shows. Dispatchers can dispatch all shows. Viewers can view all shows.</p>
             <form id="new-user-form"><fieldset class="account-create form-grid"><label>Username<input name="username" required minlength="3" maxlength="50" autocomplete="off" pattern="[a-zA-Z0-9](?:[a-zA-Z0-9_.]|-){2,49}"></label><label>Role<select name="role">${['dispatcher', 'viewer', 'supervisor'].map(r => `<option value="${r}">${roleLabel(r)}</option>`).join('')}</select></label><button type="submit" class="primary-btn">Add user</button></fieldset></form>
             <div class="account-list">${accounts.users.map(account => `<form class="account-row" data-account-id="${esc(account.id)}"><fieldset><h3>${esc(account.username)}${account.id === user.id ? ' (you)' : ''}</h3><div class="account-fields"><label>Role<select name="role"${account.id === user.id ? ' disabled' : ''}>${['supervisor', 'dispatcher', 'viewer'].map(r => `<option value="${r}"${account.role === r ? ' selected' : ''}>${roleLabel(r)}</option>`).join('')}</select></label><label>Status<select name="active"${account.id === user.id ? ' disabled' : ''}><option value="true"${account.active ? ' selected' : ''}>Active</option><option value="false"${!account.active ? ' selected' : ''}>Disabled</option></select></label>${account.id === user.id ? '' : `<button type="submit" class="secondary-btn">Save user</button><button type="button" class="text-btn" data-reset-user="${esc(account.id)}" data-reset-name="${esc(account.username)}">Reset password</button>`}</div></fieldset></form>`).join('')}</div>
             <details class="account-history"><summary>Access history</summary><ol>${history.audit.map(entry => `<li><strong>${esc(entry.actor)}</strong>: ${esc(describe(entry))}<time>${esc(dateFormat.format(entry.at))} ${esc(when(entry.at))}</time></li>`).join('') || '<li>No access changes yet.</li>'}</ol></details>`, 'users', true);
@@ -1020,7 +1014,6 @@
                 if (action === 'create') openEventForm();
                 if (action === 'edit') openEventForm(true);
                 if (action === 'status' && current && confirm(`${current.status === 'closed' ? 'Reopen' : 'Close'} this event?`)) await execute({ type: current.status === 'closed' ? 'event.reopen' : 'event.close' });
-                if (action === 'access') await accessDialog();
                 if (action === 'signin') openLogin('Sign in with the same account to sync your saved changes.');
                 if (action === 'conflicts') reviewConflicts();
                 if (action === 'users') await manageUsers();
@@ -1086,6 +1079,14 @@
         }
     });
     dialog.addEventListener('change', e => {
+        if (e.target.hasAttribute('data-event-venue')) {
+            const custom = e.target.value === '__custom__', form = e.target.closest('form');
+            form.querySelector('[data-custom-venue-field]').hidden = !custom;
+            const input = form.querySelector('[name="customVenueName"]');
+            input.disabled = !custom; input.required = custom;
+            if (custom) input.focus();
+            return;
+        }
         if (!e.target.hasAttribute('data-cancellation-reason')) return;
         const custom = e.target.value === '__other__', form = e.target.closest('form');
         form.querySelector('.other-cancellation-field').hidden = !custom;
@@ -1127,6 +1128,11 @@
                 const operation = { type: { progress: 'call.progress', correct: 'call.correctStage', close: 'call.close', cancel: 'call.cancel', reopen: 'call.reopen' }[type], callId: selectedCallId, data: { ...fields, ...(form.dataset.stage ? { stage: form.dataset.stage } : {}), ...(form.dataset.teamId ? { teamId: form.dataset.teamId } : {}) } };
                 if (await execute(operation)) { const c = current.calls.find(x => x.id === selectedCallId); callFilter = callBucket(c); dialog.close(); renderCalls(); openCall(c.id); }
             } else if (form.id === 'event-form') {
+                if (fields.venueName === '__custom__') {
+                    fields.venueName = (fields.customVenueName || '').trim();
+                    if (!fields.venueName) return dialogError('Enter a custom venue name.');
+                }
+                delete fields.customVenueName;
                 if (form.dataset.edit === 'true') { if (await execute({ type: 'event.edit', data: fields })) dialog.close(); }
                 else {
                     if (boardTimer && !(await flushBoard())) return;
@@ -1144,9 +1150,6 @@
                         undoHistory.length = 0; updateUndoControls(); dialog.close(); applyCurrent(); setScreen('dispatch');
                     } finally { setBusy(false); }
                 }
-            } else if (form.id === 'access-form') {
-                const userIds = new FormData(form).getAll('userIds');
-                await api(`events/${encodeURIComponent(current.id)}/access`, { method: 'PUT', body: JSON.stringify({ userIds }) }); dialog.close(); notify('Event access saved.');
             }
         } catch (error) { dialogError(error.message); }
     });
@@ -1175,11 +1178,12 @@
                 return;
             }
             user = session.user; csrf = session.csrf || '';
+            if (screen === 'shows') await refreshEventList();
             for (const instance of engines.values()) if (instance.userId === accountKey(user)) { instance.user = user; await refreshSelected(instance); }
         } catch { if (activeEngine) { activeEngine.status = 'offline'; activeEngine.emit(); } }
         finally { polling = false; }
     }, 3000);
-    window.addEventListener('online', () => { if (mode === 'shared') void (async () => { try { const session = await api('session'); if (session.authenticated && accountKey(session.user) === accountKey(user)) { user = session.user; csrf = session.csrf; for (const instance of engines.values()) if (instance.userId === accountKey(user)) { instance.user = user; await refreshSelected(instance); } } } catch {} })(); });
+    window.addEventListener('online', () => { if (mode === 'shared') void (async () => { try { const session = await api('session'); if (session.authenticated && accountKey(session.user) === accountKey(user)) { user = session.user; csrf = session.csrf; await refreshEventList(); for (const instance of engines.values()) if (instance.userId === accountKey(user)) { instance.user = user; await refreshSelected(instance); } } } catch {} })(); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden && activeEngine) void activeEngine.reload(); });
     dock.addEventListener('focusin', e => {
         const row = e.target.closest('[data-call-id]');

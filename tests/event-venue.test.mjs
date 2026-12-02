@@ -40,7 +40,7 @@ test('event venue owns map visibility and mapless fullscreen preserves call reco
 test('new events derive their board venue from event details and can enable Bill Graham posts later', async () => {
     const h = await harness();
     await h.click('#new-event');
-    assert.equal(h.el('event-form').querySelector('[name="venueName"]').getAttribute('list'), 'event-venue-options');
+    assert.ok(h.el('event-form').querySelector('select[name="venueName"]'));
     await h.submit('event-form', { name: 'Venue check', date: '2026-11-27', venueName: 'Other hall' });
     assert.equal(event(h).board.venue, '');
     assert.equal(h.el('venue-tab').hidden, true);

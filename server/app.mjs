@@ -110,8 +110,7 @@ export async function createApplication({ database = ':memory:', origin, secureC
                 store.event(id, session.id);
                 if (action === 'access') {
                     store.requireManager(session.id);
-                    if (req.method === 'GET') return send(res, 200, { userIds: store.all('SELECT user_id FROM event_access WHERE event_id = ?', id).map(r => r.user_id) });
-                    if (req.method === 'PUT') return send(res, 200, store.setAccess(session.id, id, (await readJson(req)).userIds));
+                    throw problem(410, 'Show access follows account roles. Use Manage users to change roles.');
                 } else if (action === 'actions' && req.method === 'POST') {
                     return send(res, 200, store.action(session.id, id, await readJson(req)));
                 } else if (req.method === 'GET' && action !== 'actions') {

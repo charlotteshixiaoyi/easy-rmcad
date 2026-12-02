@@ -1,6 +1,6 @@
 {
   "name": "ems-dispatch-frontend",
-  "version": "6.4.0",
+  "version": "6.5.0",
   "private": true,
   "description": "Event call logging, team dispatch, venue mapping, and shared manager access",
   "engines": {
