@@ -39,7 +39,7 @@ test('all teams stay selectable, occupied dispatch adds work, and blue colors ag
  assert.equal(event(h).calls.find(c=>c.id===id).assignments[0].releasedAt,null);
  assert.equal(r.querySelectorAll('[data-unit-select] option').length,4);
  for(const node of [r.querySelector('.assigned-team-identifier'),r.querySelector('.response-status'),h.el('t_training_2'),h.el('status-t_training_2'),h.document.querySelector('[data-map-team="t_training_2"]')]) assert.equal(node.dataset.teamColor,'blue');
- await r.querySelector('[data-row-close]').fire('click').done; assert.equal(event(h).board.teams[1].status,'atclinic');
+ await h.closeCall(other); assert.equal(event(h).board.teams[1].status,'atclinic');
 });
 test('Resources is distinct from More and task completion only releases that task',async()=>{
  const h=await harness(), id=await fresh(h); await dispatch(h,id,'t_training_2');
@@ -51,7 +51,7 @@ test('Resources is distinct from More and task completion only releases that tas
  await resource(h,other,'t_training_2','Gurney');
  for(let n=0;n<3;n++) await advance(h,id); assert.equal(event(h).board.teams[1].status,'atclinic');
  const buttons=p.querySelectorAll('[data-task-complete]').filter(b=>!b.hidden); await buttons[0].fire('click').done; assert.equal(event(h).board.teams[1].status,'atclinic');
- await row(h,id).querySelector('[data-row-close]').fire('click').done; assert.equal(event(h).board.teams[1].status,'roaming');
+ await h.closeCall(id); assert.equal(event(h).board.teams[1].status,'roaming');
  await row(h,other).querySelector('[data-row-more]').fire('click').done;
  const more=panel(h,other,'extra'); assert.equal(more.querySelectorAll('[data-resource-team],[data-call-field="resolution"],[data-call-field="postId"]').length,0);
  assert.match(more.textContent,/Activity history.*Correct response status.*Print call record.*Cancel call/);

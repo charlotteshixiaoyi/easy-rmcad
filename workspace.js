@@ -101,6 +101,13 @@
     const headerNav = document.createElement('nav'); headerNav.className = 'workspace-navigation'; headerNav.setAttribute('aria-label', 'Workspace'); headerNav.hidden = true;
     headerNav.innerHTML = '<button id="shows-home" type="button" class="secondary-btn" data-event-tool="shows">Shows</button><button id="top-manage-users" type="button" class="secondary-btn" data-event-tool="users" hidden>Manage users</button><button id="signout-action" type="button" class="secondary-btn" data-event-tool="logout" hidden>Log out</button>';
     document.querySelector('.header-status').append(headerNav);
+    const workspaceHeader = document.querySelector('.masthead');
+    function measureWorkspaceHeader() {
+        document.documentElement.style.setProperty('--workspace-header-height', Math.ceil(workspaceHeader.getBoundingClientRect().height) + 'px');
+    }
+    measureWorkspaceHeader();
+    if (window.ResizeObserver) new window.ResizeObserver(measureWorkspaceHeader).observe(workspaceHeader);
+    window.addEventListener('resize', measureWorkspaceHeader);
     const banner = document.createElement('div'); banner.className = 'workspace-banner'; banner.id = 'workspace-banner'; banner.setAttribute('role', 'status'); strip.after(banner);
     const dock = document.createElement('section'); dock.id = 'call-dock'; dock.className = 'call-console'; dock.setAttribute('aria-label', 'Call logging');
     dock.innerHTML = `<div class="call-console-toolbar">
@@ -131,6 +138,83 @@
         event.preventDefault(); event.stopPropagation(); displayMenu.open = false; displayMenu.querySelector('summary').focus();
     });
     document.addEventListener('click', event => { if (!displayMenu.contains(event.target)) displayMenu.open = false; });
+    const columnWidthKey = 'ems-dispatch-call-column-widths-v1';
+    const callTable = dock.querySelector('.dispatch-call-table');
+    const callColumns = [...callTable.querySelectorAll('colgroup col')], callHeadings = [...callTable.querySelectorAll('thead th')];
+    const columnMins = [44, 90, 100, 90, 190, 42, 42, 120, 120, 120, 260];
+    const columnMaxes = [120, 520, 700, 420, 500, 100, 100, 900, 650, 650, 600];
+    let customColumnWidths = null, columnDrag = null;
+    try {
+        const saved = JSON.parse(localStorage.getItem(columnWidthKey));
+        if (Array.isArray(saved) && saved.length === callColumns.length && saved.every((width, index) => Number.isFinite(width) && width >= columnMins[index] && width <= columnMaxes[index])) customColumnWidths = saved;
+    } catch {}
+    const resetColumns = document.createElement('button'); resetColumns.id = 'reset-call-columns'; resetColumns.type = 'button'; resetColumns.className = 'secondary-btn'; resetColumns.textContent = 'Reset columns';
+    globalDispatchControls.insertBefore(resetColumns, displayMenu);
+    const resizeHandles = callHeadings.map((heading, index) => {
+        const handle = document.createElement('button'); handle.type = 'button'; handle.className = 'call-column-resizer'; handle.dataset.columnIndex = index;
+        handle.setAttribute('role', 'separator'); handle.setAttribute('aria-orientation', 'vertical'); handle.setAttribute('aria-label', `Resize ${callColumnLabels[index]} column`);
+        handle.setAttribute('aria-valuemin', columnMins[index]); handle.setAttribute('aria-valuemax', columnMaxes[index]);
+        handle.title = 'Drag to resize. Use arrow keys for small changes. Double-click to reset all columns.';
+        heading.append(handle); return handle;
+    });
+    function columnSizes() { return callHeadings.map((heading, index) => Math.max(columnMins[index], Math.min(columnMaxes[index], heading.getBoundingClientRect().width || columnMins[index]))); }
+    function updateResizeLabels(widths = columnSizes()) {
+        resizeHandles.forEach((handle, index) => { handle.setAttribute('aria-valuenow', Math.round(widths[index])); handle.setAttribute('aria-valuetext', Math.round(widths[index]) + ' pixels'); });
+    }
+    function applyColumnWidths() {
+        const desktop = window.innerWidth > 1000, widths = desktop ? customColumnWidths : null;
+        callColumns.forEach((column, index) => { column.style.width = widths ? widths[index] + 'px' : ''; });
+        const total = widths?.reduce((sum, width) => sum + width, 0);
+        callTable.style.width = widths ? total + 'px' : '';
+        callTable.style.minWidth = widths ? total + 'px' : '';
+        callTable.style.maxWidth = widths ? 'none' : '';
+        resetColumns.hidden = !desktop || !widths;
+        updateResizeLabels(widths || columnSizes());
+    }
+    function saveColumnWidths() { try { localStorage.setItem(columnWidthKey, JSON.stringify(customColumnWidths)); } catch {} }
+    function resetColumnWidths() { customColumnWidths = null; applyColumnWidths(); saveColumnWidths(); }
+    function finishColumnResize(cancel = false) {
+        if (!columnDrag) return;
+        const drag = columnDrag; columnDrag = null;
+        document.body.classList.remove('is-resizing-call-columns');
+        if (cancel) customColumnWidths = drag.before;
+        applyColumnWidths(); if (!cancel) saveColumnWidths();
+    }
+    for (const [index, handle] of resizeHandles.entries()) {
+        handle.addEventListener('pointerdown', event => {
+            if (event.button !== 0 || window.innerWidth <= 1000) return;
+            event.preventDefault(); event.stopPropagation(); closeChoice();
+            const widths = columnSizes();
+            columnDrag = { index, pointerId: event.pointerId, startX: event.clientX, widths, before: customColumnWidths?.slice() || null };
+            customColumnWidths = widths.slice(); applyColumnWidths();
+            document.body.classList.add('is-resizing-call-columns'); handle.focus({ preventScroll: true });
+            handle.setPointerCapture?.(event.pointerId);
+        });
+        handle.addEventListener('keydown', event => {
+            if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || window.innerWidth <= 1000) return;
+            event.preventDefault(); event.stopPropagation(); closeChoice();
+            const widths = columnSizes(), delta = (event.key === 'ArrowRight' ? 1 : -1) * (event.shiftKey ? 32 : 8);
+            widths[index] = Math.max(columnMins[index], Math.min(columnMaxes[index], widths[index] + delta));
+            customColumnWidths = widths; applyColumnWidths(); saveColumnWidths();
+        });
+        handle.addEventListener('dblclick', event => { event.preventDefault(); finishColumnResize(true); resetColumnWidths(); });
+    }
+    document.addEventListener('pointermove', event => {
+        if (!columnDrag || event.pointerId !== columnDrag.pointerId) return;
+        event.preventDefault();
+        const { index, widths, startX } = columnDrag;
+        customColumnWidths = widths.slice();
+        customColumnWidths[index] = Math.max(columnMins[index], Math.min(columnMaxes[index], widths[index] + event.clientX - startX));
+        applyColumnWidths();
+    });
+    document.addEventListener('pointerup', event => { if (columnDrag && event.pointerId === columnDrag.pointerId) finishColumnResize(); });
+    document.addEventListener('pointercancel', event => { if (columnDrag && event.pointerId === columnDrag.pointerId) finishColumnResize(true); });
+    document.addEventListener('keydown', event => { if (columnDrag && event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); finishColumnResize(true); } }, true);
+    window.addEventListener('resize', () => { if (columnDrag) finishColumnResize(true); applyColumnWidths(); });
+    window.addEventListener('blur', () => finishColumnResize(true));
+    resetColumns.addEventListener('click', resetColumnWidths);
+    applyColumnWidths();
+    if (window.ResizeObserver) new window.ResizeObserver(() => { if (!columnDrag) updateResizeLabels(); }).observe(callTable);
     function syncPostEditing() {
         const editing = $('edit-posts-toggle').getAttribute('aria-pressed') === 'true';
         $('dispatch-panel').classList.toggle('is-editing-posts', editing);
@@ -739,12 +823,87 @@
     }
     function openDialog(title, body, view, wide = false) {
         dialog.dataset.view = view; dialog.classList.toggle('wide-dialog', wide);
+        dialog.setAttribute('role', view === 'close-review' ? 'alertdialog' : 'dialog');
+        if (view === 'close-review') dialog.setAttribute('aria-describedby', 'close-review-description'); else dialog.removeAttribute('aria-describedby');
         dialog.innerHTML = `<div class="dialog-heading"><h2 id="dialog-title">${esc(title)}</h2>${view === 'login' || (view === 'password' && user?.mustChangePassword) ? '' : '<button type="button" class="dialog-close" data-close-dialog aria-label="Close dialog">×</button>'}</div>${body}<p id="dialog-error" class="dialog-error" role="alert" hidden></p>`;
         if (!dialog.open) dialog.showModal();
         dialog.scrollTop = 0;
         dialog.querySelector('input:not([type="hidden"]),select,textarea,button')?.focus({ preventScroll: true });
     }
     function dialogError(message) { if ($('dialog-error')) { $('dialog-error').textContent = message; $('dialog-error').hidden = false; } else notify(message, true); }
+    function missingCloseFields(call) {
+        const blank = value => value == null || String(value).trim() === '';
+        const missing = [];
+        const add = (key, label, condition) => { if (condition) missing.push({ key, label }); };
+        add('reporter', call.reporter === 'Unknown' ? 'Reporting party (Unknown)' : 'Reporting party', blank(call.reporter) || call.reporter === 'Unknown');
+        add('location', 'Location', blank(call.location));
+        add('unit', 'Responding unit', !call.assignments.length);
+        add('patient.age', 'Age', blank(call.patient.age));
+        add('patient.sex', call.patient.sex === 'Unknown' ? 'Sex (Unknown)' : 'Sex', blank(call.patient.sex) || call.patient.sex === 'Unknown');
+        add('patient.chiefComplaint', 'CC / Notes', blank(call.patient.chiefComplaint));
+        add('nature', call.nature === 'Unknown Medical' ? 'Nature of call (Unknown Medical)' : 'Nature of call', blank(call.nature) || call.nature === 'Unknown Medical');
+        add('resolution', 'Resolution', blank(call.resolution));
+        if (call.timestamps.emsRequested) {
+            add('ems.destination', 'Transport destination', blank(call.ems?.destination));
+            add('ems.agency', 'EMS agency', blank(call.ems?.agency));
+            add('ems.unitIdentifier', 'Responding apparatus/unit', blank(call.ems?.unitIdentifier));
+        }
+        return missing;
+    }
+    async function saveFieldsBeforeClose(id) {
+        const refs = rowCache.get(id); if (!refs) return false;
+        closeChoice();
+        for (const [path, input] of refs.fields) {
+            const draft = fieldDrafts.get(fieldKey(id, path));
+            if (draft?.dirty && !(await commitField(input))) return false;
+        }
+        if ([...refs.fields.keys()].some(path => fieldDrafts.get(fieldKey(id, path))?.error)) {
+            notify('Correct the call details that could not be saved before closing.', true); return false;
+        }
+        return true;
+    }
+    function showCloseReview(call, missing) {
+        const units = C.assigned(call), tasks = C.activeTasks(call);
+        const effects = [units.length ? `release ${units.map(unit => unit.name).join(', ')}` : '', tasks.length ? `complete ${tasks.length} supporting ${tasks.length === 1 ? 'task' : 'tasks'}` : ''].filter(Boolean);
+        openDialog(`Close call #${call.number}?`, `<p id="close-review-description">Are you sure? The following details are blank or marked unknown:</p><ul class="close-missing-fields">${missing.map(field => `<li data-missing-field="${esc(field.key)}">${esc(field.label)}</li>`).join('')}</ul>${effects.length ? `<p class="close-review-effects">Closing this call will also ${esc(effects.join(' and '))}.</p>` : ''}<div class="dialog-actions"><button type="button" class="secondary-btn" data-close-review-back>Keep editing</button><button type="button" class="primary-btn" data-confirm-close="${esc(call.id)}">Close anyway</button></div>`, 'close-review');
+        dialog.dataset.closeEventId = current.id; dialog.dataset.closeCallId = call.id;
+        dialog.dataset.closeMissing = JSON.stringify(missing.map(field => field.key));
+        dialog.querySelector('[data-close-review-back]').focus({ preventScroll: true });
+    }
+    async function requestCloseCall(id) {
+        if (readonly() || !(await saveFieldsBeforeClose(id))) return false;
+        const call = rowCall(id); if (!call || !C.active(call)) return false;
+        const missing = missingCloseFields(call);
+        if (missing.length) { showCloseReview(call, missing); return false; }
+        return execute({ type: 'call.close', callId: id, data: { resolution: call.resolution || '' } });
+    }
+    function resumeCloseEditing() {
+        const call = rowCall(dialog.dataset.closeCallId), eventMatches = dialog.dataset.closeEventId === current?.id;
+        dialog.close(); if (!call || !eventMatches) return;
+        const missing = missingCloseFields(call), path = missing[0]?.key || 'location';
+        if (path.startsWith('ems.')) expandedEMS.add(call.id);
+        callFilter = callBucket(call); query = ''; $('call-search').value = ''; renderCalls();
+        const refs = rowCache.get(call.id);
+        const field = path === 'unit' ? refs.unit : path === 'resolution' ? refs.outcomeSelect : refs.fields.get(path);
+        refs.row.scrollIntoView({ block: 'nearest' });
+        (searchableSelects.get(field)?.input || field || refs.close).focus({ preventScroll: true });
+    }
+    let confirmingClose = false;
+    async function confirmCloseCall(id, button) {
+        if (confirmingClose || readonly() || dialog.dataset.closeEventId !== current?.id) return;
+        const call = rowCall(id);
+        if (!call || !C.active(call)) { dialog.close(); return; }
+        const previous = new Set(JSON.parse(dialog.dataset.closeMissing || '[]')), missing = missingCloseFields(call);
+        if (missing.some(field => !previous.has(field.key))) { showCloseReview(call, missing); return; }
+        confirmingClose = true; button.disabled = true;
+        try {
+            if (!(await saveFieldsBeforeClose(id))) return;
+            const latest = rowCall(id);
+            if (latest && C.active(latest) && await execute({ type: 'call.close', callId: id, data: { resolution: latest.resolution || '' } })) {
+                dialog.close(); $('new-call').focus({ preventScroll: true });
+            }
+        } finally { confirmingClose = false; button.disabled = false; }
+    }
     function options(values, selected) { return values.map(v => `<option value="${esc(v)}"${v === selected ? ' selected' : ''}>${esc(v)}</option>`).join(''); }
 
     function openCallForm(call = null, teamId = '') {
@@ -776,6 +935,7 @@
 
     function openAction(type, stage, teamId = '') {
         const c = current.calls.find(x => x.id === selectedCallId); if (!c) return;
+        if (type === 'close') return void requestCloseCall(c.id);
         let title, fields;
         if (type === 'progress') return void execute({ type: 'call.progress', callId: c.id, data: { stage, teamId } });
         if (type === 'correct') {
@@ -1208,6 +1368,8 @@
     dialog.addEventListener('click', async e => {
         if (busy) return;
         const button = e.target.closest('button'); if (!button) return;
+        if (button.hasAttribute('data-close-review-back')) { resumeCloseEditing(); return; }
+        if (button.dataset.confirmClose) return confirmCloseCall(button.dataset.confirmClose, button);
         if (button.dataset.resolveChange) {
             try { await localWrite(activeEngine.resolve(button.dataset.resolveChange, button.dataset.keepChange === 'true')); reviewConflicts(); }
             catch (error) { dialogError(error.message); }
@@ -1433,7 +1595,7 @@
             if (intent.stage === 'release') await execute({ type: 'call.release', callId: call.id, data: { teamId: intent.teamId } });
             else if (intent.stage) await execute({ type: 'call.progress', callId: call.id, data: { stage: intent.stage, teamId: intent.teamId } });
         } else if (button.hasAttribute('data-row-close')) {
-            if (C.active(call)) await execute({ type: 'call.close', callId: call.id, data: { resolution: call.resolution || '' } });
+            if (C.active(call)) await requestCloseCall(call.id);
             else openAction('reopen');
         } else if (button.dataset.rowTool) openAction(button.dataset.rowTool, undefined, button.dataset.rowTool === 'correct' ? unitForRow(call)?.teamId || '' : '');
     });

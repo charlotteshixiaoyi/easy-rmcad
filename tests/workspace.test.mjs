@@ -30,7 +30,7 @@ test('assign, on-scene, transport, arrival and clear happen on the same persiste
  assert.equal(h.training.events[0].board.teams[1].status,'atclinic');
  await row(h,id).querySelector('[data-row-response]').fire('click').done;
  assert.equal(h.training.events[0].board.teams[1].status,'roaming'); assert.equal(last(h).stage,'arrived');
- await row(h,id).querySelector('[data-row-close]').fire('click').done;
+ await h.closeCall(id);
  assert.equal(last(h).stage,'closed'); assert.ok(!h.el('workspace-dialog').open);
 });
 test('notes save inline without replacing the active input or blocking assignment', async () => {
@@ -43,7 +43,7 @@ test('notes save inline without replacing the active input or blocking assignmen
 });
 test('closing does not require an invented outcome and details can be added from the closed list', async () => {
  const h=await harness(); await h.click('#new-call'); const id=last(h).id;
- await row(h,id).querySelector('[data-row-close]').fire('click').done;
+ await h.closeCall(id);
  assert.equal(last(h).resolution,''); await h.click('[data-call-filter="closed"]');
  await change(field(h,id,'patient.chiefComplaint'),'Late radio update');
  assert.equal(last(h).stage,'closed'); assert.equal(last(h).patient.chiefComplaint,'Late radio update');
@@ -139,7 +139,7 @@ test('correction and reopen exception forms close after saving and return to the
  let extra=h.document.querySelector('tr.call-extra-row[data-call-id="'+id+'"]');await extra.querySelector('[data-row-tool="correct"]').fire('click').done;
  await h.submit('call-action-form',{stage:'dispatched',reason:'Radio correction'});assert.ok(!h.el('workspace-dialog').open);
  assert.equal(h.training.events[0].board.teams[1].status,'dispatched');
- await row(h,id).querySelector('[data-row-close]').fire('click').done;await h.click('[data-call-filter="closed"]');
+ await h.closeCall(id);await h.click('[data-call-filter="closed"]');
  await row(h,id).querySelector('[data-row-close]').fire('click').done;await h.submit('call-action-form',{reason:'New information'});
  assert.ok(!h.el('workspace-dialog').open);assert.equal(last(h).stage,'pending');assert.equal(row(h,id).hidden,false);
 });

@@ -80,6 +80,10 @@ export async function harness(fetcher, options = {}) {
     while (el('show-menu').hidden && !(el('workspace-dialog').open && ['login', 'password'].includes(el('workspace-dialog').dataset.view)) && Date.now() < readyLimit) await new Promise(resolve => setTimeout(resolve, 5));
     await enterShow();
     const click = async selector => { const node = document.querySelector(selector); assert.ok(node, 'Missing control ' + selector); await node.fire('click').done; for (let i = 0; i < 120; i++) await Promise.resolve(); };
+    const closeCall = async id => {
+        await click(`tr.dispatch-call-row[data-call-id="${id}"] [data-row-close]`);
+        if (el('workspace-dialog').open && el('workspace-dialog').dataset.view === 'close-review') await click('[data-confirm-close]');
+    };
     const submit = async (id, values = {}) => {
         const form = el(id); assert.ok(form, 'Missing form ' + id);
         for (const [name, value] of Object.entries(values)) {
@@ -94,5 +98,5 @@ export async function harness(fetcher, options = {}) {
         for (let i = 0; i < 120; i++) await Promise.resolve();
         if (['login-form', 'password-form'].includes(id)) await enterShow();
     };
-    return { document, data, el, run, click, submit, offlineStore: context.dispatchOfflineStore, tick: async () => { await Promise.all(intervals.map(fn => fn())); }, get blob() { return lastBlob; }, get training() { return JSON.parse(data.get('ems-dispatch-training-workspace-v1')); } };
+    return { document, data, el, run, click, closeCall, submit, offlineStore: context.dispatchOfflineStore, tick: async () => { await Promise.all(intervals.map(fn => fn())); }, get blob() { return lastBlob; }, get training() { return JSON.parse(data.get('ems-dispatch-training-workspace-v1')); } };
 }

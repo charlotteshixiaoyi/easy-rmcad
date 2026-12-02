@@ -40,7 +40,7 @@ test('clearing without Main Medical transport never marks the patient in clinic 
  h.el('show-clinic-patients').checked=false;await h.el('show-clinic-patients').fire('change').done;assert.equal(row(h,id).hidden,false);assert.equal(row(h,other).hidden,false);
 });
 test('closing and reopening a clinic call does not restore the old clinic state',async()=>{
- const h=await harness(),id=await fresh(h);await clinic(h,id);await row(h,id).querySelector('[data-row-close]').fire('click').done;await h.click('[data-call-filter="closed"]');assert.equal(row(h,id).querySelector('.row-stage').textContent,'Closed');
+ const h=await harness(),id=await fresh(h);await clinic(h,id);await h.closeCall(id);await h.click('[data-call-filter="closed"]');assert.equal(row(h,id).querySelector('.row-stage').textContent,'Closed');
  await row(h,id).querySelector('[data-row-close]').fire('click').done;await h.submit('call-action-form',{reason:'New assessment'});assert.equal(row(h,id).querySelector('.row-stage').textContent,'Pending');assert.equal(event(h).calls.at(-1).stage,'pending');
 });
 test('Resources controls are ordered resource, unit, assign and custom requests remain functional',async()=>{
