@@ -23,7 +23,7 @@ async function sharedFixture({beforeAction}={}){
     };
     const h=await harness(fetcher,{clock});await settle();
     const row=h.document.querySelector('tr.dispatch-call-row[data-call-id="collab_call"]');
-    return {h,row,clock,apply,requests,get event(){return event},refresh:async()=>{await h.tick();await settle()}};
+    return {h,row,clock,apply,requests,get event(){return event},refresh:async()=>{await h.tick();await settle()},reload:async()=>{const next=await harness(fetcher,{clock,offlineStore:h.offlineStore});await settle();return next}};
 }
 
 test('the compact header holds show context and status; administrative controls retain their original nodes',async()=>{
@@ -68,12 +68,55 @@ test('repeated polling does not replay highlights and expiry does not create rec
     assert.equal(f.event.revision,revision);assert.equal(f.requests.length,0);
 });
 
-test('remote edits do not overwrite or label local typing, and stale saves still receive the existing conflict message',async()=>{
+test('remote edits preserve local typing and stale saves offer review of both versions',async()=>{
     const f=await sharedFixture(),input=f.row.querySelector('[data-call-field="location"]');
     input.focus();await input.fire('focusin').done;input.value='My unsaved gate';await input.fire('input').done;
     f.apply({type:'call.patch',callId:'collab_call',data:{fields:[{path:'location',expected:'Original gate',value:'Other dispatcher gate'}]}},'Sam');await f.refresh();
     assert.equal(input.value,'My unsaved gate');assert.equal(input.parentElement.dataset.sharedEditor,undefined);assert.match(f.h.el('shared-change-status').textContent,/Sam/);
-    await input.fire('change').done;assert.equal(f.event.calls[0].location,'Other dispatcher gate');assert.match(f.h.el('workspace-toast').textContent,/updated elsewhere/);
+    await input.fire('change').done;await settle();assert.equal(f.event.calls[0].location,'Other dispatcher gate');assert.match(f.h.el('workspace-toast').textContent,/Review both versions/);
+    assert.ok(f.h.document.querySelector('[data-event-tool="conflicts"]'));assert.equal(f.requests.length,0);
+});
+
+test('CC / Notes updates while a saved field stays focused and its next edit uses the new value',async()=>{
+    const f=await sharedFixture(),input=f.row.querySelector('[data-call-field="patient.chiefComplaint"]');
+    input.focus();await input.fire('focusin').done;
+    f.apply({type:'call.patch',callId:'collab_call',data:{fields:[{path:'patient.chiefComplaint',expected:'Initial note',value:'First dispatcher note'}]}},'Sam');await f.refresh();
+    assert.equal(input.value,'First dispatcher note');assert.equal(f.h.document.activeElement,input);
+    assert.equal(input.parentElement.dataset.sharedEditor,'Sam');
+    input.value='Second dispatcher note';await input.fire('input').done;await input.fire('change').done;
+    await until(()=>f.event.calls[0].patient.chiefComplaint==='Second dispatcher note');await settle();
+    f.apply({type:'call.patch',callId:'collab_call',data:{fields:[{path:'patient.chiefComplaint',expected:'Second dispatcher note',value:'Third shared note'}]}},'Sam');await f.refresh();
+    assert.equal(input.value,'Third shared note');assert.equal(f.h.document.activeElement,input);assert.equal(f.h.document.querySelector('[data-event-tool="conflicts"]'),null);
+});
+
+test('a CC / Notes edit that becomes stale before upload remains reviewable after refreshing and can be kept',async()=>{
+    const f=await sharedFixture(),input=f.row.querySelector('[data-call-field="patient.chiefComplaint"]');
+    input.focus();await input.fire('focusin').done;input.value='My second note';await input.fire('input').done;
+    f.apply({type:'call.patch',callId:'collab_call',data:{fields:[{path:'patient.chiefComplaint',expected:'Initial note',value:'Other dispatcher note'}]}},'Sam');await f.refresh();
+    assert.equal(input.value,'My second note');await input.fire('change').done;await settle();
+    assert.equal(f.event.calls[0].patient.chiefComplaint,'Other dispatcher note');assert.equal(f.requests.length,0);
+    const next=await f.reload();assert.ok(next.document.querySelector('[data-event-tool="conflicts"]'));
+    await next.click('[data-event-tool="conflicts"]');assert.match(next.el('workspace-dialog').textContent,/CC \/ Notes/);assert.match(next.el('workspace-dialog').textContent,/Other dispatcher note/);assert.match(next.el('workspace-dialog').textContent,/My second note/);
+    await next.click('[data-keep-change="true"]');await until(()=>f.event.calls[0].patient.chiefComplaint==='My second note');await settle();
+    const final=await f.reload();assert.equal(final.document.querySelector('[data-call-field="patient.chiefComplaint"]').value,'My second note');assert.equal(final.document.querySelector('[data-event-tool="conflicts"]'),null);
+});
+
+test('an older rejected CC / Notes draft is recovered into review and choosing the synced record clears it across refreshes',async()=>{
+    const f=await sharedFixture(),key='collab_call:patient.chiefComplaint';
+    await f.h.offlineStore.mutate('test_account:shared_event',state=>{state.drafts[key]={expected:'Initial note',value:'Old stuck draft',dirty:true,error:true};return state});
+    f.apply({type:'call.patch',callId:'collab_call',data:{fields:[{path:'patient.chiefComplaint',expected:'Initial note',value:'Latest shared note'}]}},'Sam');
+    const next=await f.reload();await next.tick();await settle();assert.equal(next.document.querySelector('[data-call-field="patient.chiefComplaint"]').value,'Latest shared note');
+    await next.click('[data-event-tool="conflicts"]');assert.match(next.el('workspace-dialog').textContent,/Old stuck draft/);assert.match(next.el('workspace-dialog').textContent,/Latest shared note/);
+    await next.click('[data-keep-change="false"]');await settle();
+    const final=await f.reload(),stored=await final.offlineStore.read('test_account:shared_event');
+    assert.equal(final.document.querySelector('[data-call-field="patient.chiefComplaint"]').value,'Latest shared note');assert.equal(final.document.querySelector('[data-event-tool="conflicts"]'),null);assert.equal(stored.drafts[key],undefined);assert.equal(stored.queue.length,0);assert.equal(f.requests.length,0);
+});
+
+test('a stale edit still validates the CC / Notes length before it can enter conflict review',async()=>{
+    const f=await sharedFixture(),input=f.row.querySelector('[data-call-field="patient.chiefComplaint"]');
+    input.focus();await input.fire('focusin').done;input.value='x'.repeat(501);await input.fire('input').done;
+    f.apply({type:'call.patch',callId:'collab_call',data:{fields:[{path:'patient.chiefComplaint',expected:'Initial note',value:'Valid shared note'}]}},'Sam');await f.refresh();await input.fire('change').done;await settle();
+    assert.equal(f.event.calls[0].patient.chiefComplaint,'Valid shared note');assert.equal(f.requests.length,0);assert.equal(f.h.document.querySelector('[data-event-tool="conflicts"]'),null);assert.equal(input.value.length,501);assert.match(f.h.el('workspace-toast').textContent,/500/);
 });
 
 test('an open searchable dropdown keeps its query when a remote value arrives',async()=>{

@@ -66,6 +66,11 @@
                     if (key === 'shift-notes') { $('shift-notes').value = draft.value; notesBase = draft.base; boardTimer = setTimeout(flushBoard, 650); }
                     else fieldDrafts.set(key, draft);
                 }
+                for (const entry of queue.filter(item => item.status === 'conflict' && item.operation.type === 'call.patch')) for (const field of entry.operation.data.fields) {
+                    const key = fieldKey(entry.operation.callId,field.path), draft = fieldDrafts.get(key);
+                    const value = field.path === 'patient.age' ? String(draft?.value ?? '').trim() === '' ? '' : Number(draft.value) : String(draft?.value ?? '').trim();
+                    if (draft?.error && JSON.stringify(value) === JSON.stringify(field.value)) fieldDrafts.delete(key);
+                }
                 rowErrors.clear();
                 for (const entry of queue.filter(item => item.status === 'conflict')) if (entry.operation.callId) rowErrors.set(entry.operation.callId, entry.error || 'This change needs review. Open Review changes above.');
                 renderCalls();
@@ -430,7 +435,7 @@
         if (mode === 'shared') { try { await refreshEventList(); } catch {} }
     }
     function callBucket(c) { return C.active(c) ? 'open' : 'closed'; }
-    const rowCache = new Map(), expandedCalls = new Set(), expandedResources = new Set(), expandedEMS = new Set(), fieldDrafts = new Map(), rowErrors = new Map(), fieldTimers = new Map(), pressedResponses = new WeakMap();
+    const rowCache = new Map(), expandedCalls = new Set(), expandedResources = new Set(), expandedEMS = new Set(), fieldDrafts = new Map(), fieldSaves = new Map(), rowErrors = new Map(), fieldTimers = new Map(), pressedResponses = new WeakMap();
     let rowEventId = null, previousFilter = null;
     const valueAt = (call, path) => { const keys = path.split('.'); return keys.length === 2 ? call[keys[0]]?.[keys[1]] ?? '' : call[path]; };
     const rowCall = id => current?.calls.find(c => c.id === id);
@@ -529,7 +534,8 @@
             if (!found?.target || found.target.hidden) continue;
             const draft = fieldDrafts.get(fieldKey(stamp.callId,stamp.path));
             const queued = stamp.teamId ? !!boardTimer || queue.some(entry=>entry.operation.type === 'board.replace' || entry.operation.type === 'board.patch' && entry.operation.data.fields.some(field=>field.path[0]==='teams' && field.path[1]===stamp.teamId)) : queue.some(entry => entry.operation.callId === stamp.callId && (stamp.path === 'record' || entry.operation.type === 'call.patch' && entry.operation.data.fields.some(field => field.path === stamp.path) || (sharedEffects[entry.operation.type] || []).includes(stamp.path)));
-            if (draft?.dirty || draft?.error || queued || found.target.contains(document.activeElement) || (activeChoice && activeChoice.select === found.field)) continue;
+            const focusedDraft = found.target.contains(document.activeElement) && (!found.field || String(found.control.value) !== String(valueAt(rowCall(stamp.callId), stamp.path) ?? ''));
+            if (draft?.dirty || draft?.error || queued || focusedDraft || (activeChoice && activeChoice.select === found.field)) continue;
             desired.set(found.target,{...found,stamp,key});
             }
         }
@@ -856,7 +862,18 @@
             input.setAttribute('aria-label', `${fieldLabels[path] || path.replace('patient.', '')} for call ${call.number}`);
             if (path === 'reporter') setChoices(input, options(C.REPORTERS, call.reporter), call.reporter);
             if (path === 'nature') setChoices(input, (C.NATURES.includes(call.nature) ? '' : `<option value="${esc(call.nature)}" disabled hidden>${esc(call.nature)}</option>`) + options(C.NATURES, call.nature), call.nature);
-            if (document.activeElement !== input) input.value = draft?.dirty || draft?.error ? draft.value ?? input.value : valueAt(call, path) ?? '';
+            const nextValue = valueAt(call, path) ?? '', editing = document.activeElement === input;
+            if (!editing) input.value = draft?.dirty || draft?.error ? draft.value ?? input.value : nextValue;
+            else if (!draft?.dirty && !draft?.error && !fieldSaves.has(fieldKey(call.id,path)) && !queue.some(entry => entry.operation.callId === call.id && entry.operation.type === 'call.patch' && entry.operation.data.fields.some(field => field.path === path))) {
+                // A field left focused after saving is still eligible for shared updates.
+                // Preserve its caret and move its clean editing baseline to the new value.
+                if (input.value !== String(nextValue)) {
+                    const start = input.selectionStart, end = input.selectionEnd, atEnd = start === input.value.length && end === start;
+                    input.value = nextValue;
+                    if (typeof input.setSelectionRange === 'function' && start !== null && start !== undefined) input.setSelectionRange(atEnd ? input.value.length : Math.min(start,input.value.length), atEnd ? input.value.length : Math.min(end,input.value.length));
+                }
+                if (draft) draft.expected = C.clone(nextValue);
+            }
             input.disabled = !canEdit; input.title = path === 'patient.sex' ? call.patient.sex : String(valueAt(call, path) ?? '');
         }
         syncTeamOptions(refs.unit, 'Assign', '');
@@ -949,8 +966,9 @@
         const fields = [{ path, expected: draft.expected, value }];
         const expectedBefore = draft.expected;
         draft.dirty = false; draft.expected = value; draft.value = input.value; fieldDrafts.set(key, draft);
+        fieldSaves.set(key,(fieldSaves.get(key) || 0)+1);
         const promise = execute({ type: 'call.patch', callId: call.id, data: { fields } });
-        return promise.then(async ok => { if (!ok) { draft.error = true; draft.dirty = true; draft.expected = expectedBefore; } else if (!draft.dirty) fieldDrafts.delete(key); if (mode === 'shared') await localWrite(activeEngine.draft(key, ok && !draft.dirty ? null : draft)).catch(() => {}); return ok; });
+        return promise.then(async ok => { if (!ok) { draft.error = true; draft.dirty = true; draft.expected = expectedBefore; } else if (!draft.dirty) fieldDrafts.delete(key); if (mode === 'shared') await localWrite(activeEngine.draft(key, ok && !draft.dirty ? null : draft)).catch(() => {}); return ok; }).finally(() => { const remaining = (fieldSaves.get(key) || 1)-1; if (remaining) fieldSaves.set(key,remaining); else fieldSaves.delete(key); });
     }
     function focusCallRow(id, path = 'location') {
         const call = rowCall(id); if (!call) return;
@@ -1238,7 +1256,16 @@
         let result;
         const at = Math.max(Date.now(), (current.updatedAt || 0) + 1), newId = operation.callId || uid();
         try { result = C.applyOperation(current, operation, { now: at, actor: user.username, role: user.role, newId }); }
-        catch (error) { showRowError(operation.callId, error.message); applyCurrent(); return Promise.resolve(false); }
+        catch (error) {
+            if (mode === 'shared' && operation.type === 'call.patch') {
+                try {
+                    if (window.DispatchSync.isFieldConflict(current, operation, { now: at, actor: user.username, role: user.role, newId })) {
+                        return localWrite(activeEngine.enqueue(operation)).then(() => { notify('Another dispatcher updated this field. Review both versions above.'); return true; }).catch(() => false);
+                    }
+                } catch (invalid) { error = invalid; }
+            }
+            showRowError(operation.callId, error.message); applyCurrent(); return Promise.resolve(false);
+        }
         rowErrors.delete(operation.callId);
         if (!['board.replace', 'board.patch', 'notes.update', 'call.patch', 'call.edit', 'call.resources', 'call.ems'].includes(operation.type)) { undoHistory.length = 0; updateUndoControls(); }
         if (mode === 'training') {
@@ -1462,7 +1489,7 @@
         const official = activeEngine?.state.confirmed;
         openDialog('Review saved changes', `<p>Your edits remain saved on this device. Choose which version to use. Other calls can keep syncing.</p>${conflicts.map(entry => {
             const operation = entry.operation, call = official.calls.find(c => c.id === operation.callId);
-            const fields = operation.type === 'call.patch' ? operation.data.fields.map(field => `<div class="conflict-values"><strong>${esc(field.path.replace('patient.', ''))}</strong><p>Synced: ${esc(valueAt(call || {}, field.path))}</p><p>Your edit: ${esc(field.value)}</p></div>`).join('') : `<p>${esc(entry.error || 'The saved record changed.')}</p><p>Your pending action: ${esc(operation.type.replaceAll('.', ' '))}${operation.data?.stage ? ': ' + esc(C.STAGES[operation.data.stage] || operation.data.stage) : ''}</p>`;
+            const fields = operation.type === 'call.patch' ? operation.data.fields.map(field => `<div class="conflict-values"><strong>${esc(sharedFieldNames[field.path] || field.path.replace('patient.', ''))}</strong><p>Synced: ${esc(valueAt(call || {}, field.path))}</p><p>Your edit: ${esc(field.value)}</p></div>`).join('') : `<p>${esc(entry.error || 'The saved record changed.')}</p><p>Your pending action: ${esc(operation.type.replaceAll('.', ' '))}${operation.data?.stage ? ': ' + esc(C.STAGES[operation.data.stage] || operation.data.stage) : ''}</p>`;
             return `<section class="conflict-entry"><h3>${call ? 'Call #' + call.number : operation.callId ? 'New call' : 'Unit board'}</h3>${fields}<div class="dialog-actions"><button type="button" class="secondary-btn" data-resolve-change="${esc(entry.requestId)}" data-keep-change="false">Use synced record</button>${user?.role === 'viewer' || syncView?.accessDenied ? '' : `<button type="button" class="primary-btn" data-resolve-change="${esc(entry.requestId)}" data-keep-change="true">${operation.type === 'call.patch' ? 'Keep my edit' : 'Retry after review'}</button>`}</div></section>`;
         }).join('') || '<p>All conflicts have been reviewed.</p>'}`, 'conflicts', true);
     }
@@ -1556,7 +1583,16 @@
         if (button.hasAttribute('data-close-review-back')) { resumeCloseEditing(); return; }
         if (button.dataset.confirmClose) return confirmCloseCall(button.dataset.confirmClose, button);
         if (button.dataset.resolveChange) {
-            try { await localWrite(activeEngine.resolve(button.dataset.resolveChange, button.dataset.keepChange === 'true')); reviewConflicts(); }
+            try {
+                const entry = queue.find(item => item.requestId === button.dataset.resolveChange);
+                await localWrite(activeEngine.resolve(button.dataset.resolveChange, button.dataset.keepChange === 'true'));
+                if (entry?.operation.type === 'call.patch') for (const field of entry.operation.data.fields) {
+                    const key = fieldKey(entry.operation.callId,field.path), draft = fieldDrafts.get(key);
+                    const value = field.path === 'patient.age' ? String(draft?.value ?? '').trim() === '' ? '' : Number(draft.value) : String(draft?.value ?? '').trim();
+                    if (draft && JSON.stringify(value) === JSON.stringify(field.value)) { fieldDrafts.delete(key); clearTimeout(fieldTimers.get(key)); fieldTimers.delete(key); }
+                }
+                renderCalls(); reviewConflicts();
+            }
             catch (error) { dialogError(error.message); }
             return;
         }
@@ -1705,6 +1741,7 @@
         beginField(input); const key = fieldKey(input.dataset.callId, input.dataset.callField), draft = fieldDrafts.get(key);
         if (draft) { draft.dirty = true; draft.error = false; draft.value = input.value; if (mode === 'shared') void localWrite(activeEngine.draft(key, draft)).catch(() => {}); }
         clearTimeout(fieldTimers.get(key)); fieldTimers.set(key, setTimeout(() => { void commitField(input); }, 700));
+        paintSharedEdits();
     });
     dock.addEventListener('focusout', e => {
         if (e.target.dataset.callField) { void commitField(e.target); renderCalls(); }

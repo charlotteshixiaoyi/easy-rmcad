@@ -21,6 +21,43 @@
         }
         return JSON.stringify([call.stage, call.timestamps.emsRequested, call.resources]);
     }
+    function isFieldConflict(event, operation, options) {
+        if (operation.type !== 'call.patch' || !Array.isArray(operation.data?.fields)) return false;
+        const call = event.calls.find(item => item.id === operation.callId);
+        if (!call) return false;
+        const checked = copy(operation); let stale = false;
+        for (const field of checked.data.fields) {
+            if (!field || typeof field.path !== 'string' || !Object.hasOwn(field, 'expected')) return false;
+            const actual = at(call, field.path);
+            if (JSON.stringify(actual) !== JSON.stringify(field.expected)) stale = true;
+            field.expected = copy(actual);
+        }
+        if (!stale) return false;
+        // Check the proposed value and permissions without applying the stale edit.
+        C.applyOperation(event, checked, options);
+        return true;
+    }
+    const fieldConflictMessage = 'Another dispatcher updated this field. Review both versions.';
+    const draftValue = (path, draft) => path === 'patient.age' ? String(draft.value ?? '').trim() === '' ? '' : Number(draft.value) : String(draft.value ?? '').trim();
+    function recoverFieldConflicts(state, user) {
+        const drafts = Object.entries(state.drafts || {}).filter(([,draft]) => draft?.error && Object.hasOwn(draft, 'value'));
+        if (!drafts.length) return;
+        const event = project(state, user).event;
+        for (const [key, draft] of drafts) {
+            const split = key.indexOf(':'); if (split < 1) continue;
+            const callId = key.slice(0, split), path = key.slice(split + 1), call = event.calls.find(item => item.id === callId);
+            if (!call) continue;
+            const value = draftValue(path, draft);
+            if (JSON.stringify(value) === JSON.stringify(at(call, path))) { delete state.drafts[key]; continue; }
+            const existing = state.queue.find(entry => entry.operation.type === 'call.patch' && entry.operation.callId === callId && entry.operation.data.fields.some(field => field.path === path && JSON.stringify(field.value) === JSON.stringify(value)));
+            if (existing) { delete state.drafts[key]; continue; }
+            const operation = { type: 'call.patch', callId, data: { fields: [{ path, expected: copy(draft.expected), value }] } };
+            const now = Math.max(Date.now(), event.updatedAt + 1), options = { now, actor: user.username, role: user.role, newId: callId };
+            try { if (!isFieldConflict(event, operation, options)) continue; } catch { continue; }
+            state.queue.push({ requestId: id(), operation, signature: signature(event, operation), at: now, newId: callId, status: 'conflict', body: null, error: fieldConflictMessage });
+            delete state.drafts[key];
+        }
+    }
     function project(state, user) {
         let event = copy(state.confirmed), audit = copy(state.audit || []); const blocked = new Set();
         for (const entry of state.queue) {
@@ -60,6 +97,7 @@
                 if (!previous && !snapshot) throw Error('Download this event while connected before opening it offline.');
                 const state = previous || { key: this.key, userId: this.userId, confirmed: snapshot.event, audit: snapshot.audit || [], queue: [], drafts: {} };
                 if (snapshot && snapshot.event.revision >= state.confirmed.revision && !state.isNew) { state.confirmed = copy(snapshot.event); state.audit = copy(snapshot.audit || []); }
+                recoverFieldConflicts(state, this.user);
                 project(state, this.user); return state;
             });
             this.emit(); return this;
@@ -77,8 +115,11 @@
             return this.change(state => {
                 if (state.accessDenied) throw Error('Event access changed. Your pending changes are preserved.');
                 const view = project(state, this.user).event, now = Math.max(Date.now(), view.updatedAt + 1);
-                C.applyOperation(view, copy(operation), { now, actor: this.user.username, role: this.user.role, newId: operation.callId || requestId });
-                state.queue.push({ requestId, operation: copy(operation), signature: signature(view, operation), at: now, newId: operation.callId || requestId, status: 'pending', body: null });
+                const options = { now, actor: this.user.username, role: this.user.role, newId: operation.callId || requestId };
+                let conflict = false;
+                try { C.applyOperation(view, copy(operation), options); }
+                catch (error) { if (!isFieldConflict(view, operation, options)) throw error; conflict = true; }
+                state.queue.push({ requestId, operation: copy(operation), signature: signature(view, operation), at: now, newId: operation.callId || requestId, status: conflict ? 'conflict' : 'pending', body: null, ...(conflict ? { error: fieldConflictMessage } : {}) });
             }).then(() => { void this.sync(); return true; });
         }
         async create(event, meta, board) {
@@ -93,6 +134,7 @@
                     state.queue = state.queue.filter(entry => !acknowledged.has(entry.requestId));
                     if (!state.queue.some(entry => entry.operation.type === 'event.create')) state.isNew = false;
                 }
+                recoverFieldConflicts(state, this.user);
             });
         }
         async reload() { await this.serial.catch(() => {}); const state = await this.store.read(this.key); if (state) { this.state = state; this.emit(); } }
@@ -101,6 +143,10 @@
             await this.change(state => {
                 const entry = state.queue.find(e => e.requestId === requestId); if (!entry) return;
                 state.queue = state.queue.filter(e => e !== entry);
+                if (entry.operation.type === 'call.patch') for (const field of entry.operation.data.fields) {
+                    const key = entry.operation.callId + ':' + field.path, draft = state.drafts?.[key];
+                    if (draft && JSON.stringify(draftValue(field.path, draft)) === JSON.stringify(field.value)) delete state.drafts[key];
+                }
                 if (keep) {
                     const operation = copy(entry.operation), call = state.confirmed.calls.find(c => c.id === operation.callId);
                     if (operation.type === 'call.patch') for (const field of operation.data.fields) field.expected = at(call, field.path) ?? '';
@@ -149,5 +195,5 @@
             this.status = 'waiting'; this.emit();
         }
     }
-    return { Engine, project, signature, boardChanges };
+    return { Engine, project, signature, boardChanges, isFieldConflict };
 });

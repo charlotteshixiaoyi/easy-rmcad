@@ -74,6 +74,6 @@ test('searching a choice preserves the original value for concurrent-edit checks
  await h.tick();await until(()=>row.querySelector('[data-call-field="nature"]').value==='Seizure');
  assert.equal(input.value,'chest');await input.fire('keydown',{key:'Enter'}).done;
  assert.equal(state().event.calls[0].nature,'Seizure');assert.equal(requests.length,0);
- assert.equal(h.el('workspace-toast').hidden,false);assert.match(h.el('workspace-toast').textContent,/updated elsewhere/);
- assert.equal(input.value,'Chest Pain');
+ assert.equal(h.el('workspace-toast').hidden,false);assert.match(h.el('workspace-toast').textContent,/Review both versions/);assert.ok(h.document.querySelector('[data-event-tool="conflicts"]'));
+ assert.equal(input.value,'Seizure');await h.click('[data-event-tool="conflicts"]');assert.match(h.el('workspace-dialog').textContent,/Chest Pain/);assert.match(h.el('workspace-dialog').textContent,/Seizure/);
 });

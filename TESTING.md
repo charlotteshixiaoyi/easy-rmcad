@@ -36,6 +36,9 @@ The functional checks use an in-memory DOM. Browser layout needs the review belo
 - Open the same show using two different accounts. Change a call field, response, and unit post in one. The other account should see the confirmed change highlighted with the editor's initials after synchronization. Hover the marker for the full username and time.
 - Opening a show should not flash old edits. Your own edits should not receive another-dispatcher labels. Repeated polls should not restart the highlight, which clears after about ten seconds.
 - Type in a field or search a dropdown while the other dispatcher edits it. Your active entry should stay intact. Saving a conflicting patient field must still use the existing conflict review.
+- Save CC / Notes in one account and leave its cursor in the field. Wait for the other account to receive it, then edit the same notes there. The first account should receive the new text and a shared-edit marker without blurring or refreshing.
+- Keep typing in CC / Notes while the other account saves a different value. The local text must remain available through Review changes, including after refreshing. Test both Use synced record and Keep my edit, then refresh both accounts to confirm the chosen value remains.
+- Open an existing workspace with a rejected local CC / Notes draft. Once the latest show is downloaded, that draft should appear in Review changes instead of silently covering the shared value. Both versions must remain available until reviewed.
 
 ## Responsive layout review
 
