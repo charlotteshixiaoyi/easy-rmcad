@@ -3,9 +3,7 @@
 [![Node.js 24+](https://img.shields.io/badge/Node.js-24%2B-339933?style=flat-square&logo=nodedotjs&logoColor=white)](#run-locally)
 [![Yjs CRDTs](https://img.shields.io/badge/Yjs-CRDTs-8B5CF6?style=flat-square)](#highlights)
 [![SQLite storage](https://img.shields.io/badge/Storage-SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white)](#deploy)
-[![One-tap UI](https://img.shields.io/badge/UI-one--tap-0F766E?style=flat-square)](#highlights)
 [![Offline with IndexedDB](https://img.shields.io/badge/Offline-IndexedDB-7C3AED?style=flat-square)](#backups-and-offline-data)
-[![Three access roles](https://img.shields.io/badge/Access-3_roles-475569?style=flat-square)](#highlights)
 
 **Easy RMCAD** is an offline-first computer-aided dispatch (CAD) system designed for event medical operations. It makes it easy to manage calls, track units, document incidents, and collaborate in real time, all from a shared workspace that keeps working even without an internet connection.
 
