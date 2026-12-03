@@ -11,7 +11,7 @@
 
 [Training demo](https://charlotteshixiaoyi.github.io/easy-rmcad/) · [Run locally](#run-locally) · [Access and API](ACCESS.md) · [Testing](TESTING.md)
 
-<img width="1512" height="938" alt="Screenshot 2026-12-02 at 9 59 29 PM" src="https://github.com/user-attachments/assets/d28fee37-b497-4b9f-b427-50f364410d19" />)
+<img width="1512" height="938" alt="Screenshot 2026-12-02 at 9 59 29 PM" src="https://github.com/user-attachments/assets/d28fee37-b497-4b9f-b427-50f364410d19" />
 
 ## Highlights
 
