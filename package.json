@@ -20,7 +20,7 @@
     "test:controls": "node --test tests/call-controls.test.mjs",
     "backup:database": "node --env-file-if-exists=.env scripts/backup-database.mjs",
     "test:menu": "node --test tests/show-menu.test.mjs",
-    "test:collaboration": "node --test tests/header-collaboration.test.mjs"
+    "test:collaboration": "node --test tests/header-collaboration.test.mjs tests/live-fields.test.mjs tests/live-api.test.mjs"
   },
   "dependencies": {
     "yjs": "^13.6.33"

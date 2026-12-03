@@ -1,8 +1,8 @@
 /* Shared dispatch rules. Runs in the browser and in the Node server. */
 (function (root, factory) {
-    if (typeof module === 'object' && module.exports) module.exports = factory(require('./note-crdt.js'));
-    else root.DispatchCore = factory(root.DispatchNotes);
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (Notes) {
+    if (typeof module === 'object' && module.exports) module.exports = factory(require('./note-crdt.js'), require('./shared-fields.js'));
+    else root.DispatchCore = factory(root.DispatchNotes, root.DispatchFields);
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (Notes, Fields) {
     'use strict';
     const REPORTERS = ['Unknown', 'Bystander', 'Friend / Family', 'GSR / Usher', 'Law Enforcement', 'OTHER', 'Security', 'Self', 'Staff (Other)', 'Rockmed'];
     const NATURES = ['Abdominal Pain', 'Allergic Reaction', 'Altered Mental Status', 'Anxiety / Panic', 'Assault', 'Behavioral / Mental Health Crisis', 'Bleeding / Wound', 'Breathing Difficulty', 'Burns', 'Cardiac Arrest, Suspected', 'Chest Pain', 'Choking', 'Diabetic Problem', 'Dizziness / Weakness', 'ETOH / Drug Intox', 'Eye Problem / Injury', 'Fall', 'General Illness', 'Gunshot / Stab Wound', 'Headache', 'Heat Illness / Dehydration', 'Injury / Trauma, Other', 'Lift / Mobility Assist', 'Nausea / Vomiting', 'Overdose / Poisoning, Suspected', 'Pregnancy / Childbirth', 'Seizure', 'Smoke / Chemical Exposure', 'Stroke, Suspected', 'Syncope', 'Unresponsive', 'Unknown Medical', 'Other, Specify'];
@@ -22,10 +22,11 @@
         return value;
     }
     function choice(value, values, label) { if (!values.includes(value)) fail(`Choose a valid ${label}.`); return value; }
-    function patient(input = {}) {
+    function fieldText(value,name,max,shared) { const checked=text(value,name,max);if(shared){if(value.length>max)fail(`${name} must be ${max} characters or fewer.`);return value;}return checked; }
+    function patient(input = {}, shared = {}) {
         const age = input.age === '' || input.age == null ? '' : Number(input.age);
         if (age !== '' && (!Number.isFinite(age) || age < 0 || age > 130)) fail('Age must be between 0 and 130 years, or left blank.');
-        return { age, sex: choice(input.sex || 'Unknown', SEXES, 'sex'), chiefComplaint: text(input.chiefComplaint ?? '', 'Chief complaint', 500) };
+        return { age, sex: choice(input.sex || 'Unknown', SEXES, 'sex'), chiefComplaint: fieldText(input.chiefComplaint ?? '', 'Chief complaint', 500,shared['patient.chiefComplaint']) };
     }
     function metadata(input = {}) {
         const date = text(input.date, 'Event date', 10, true);
@@ -112,17 +113,18 @@
         assignment.releasedAt = now;
         reconcileTeam(event, teamId, now, status);
     }
-    function emsDetails(input = {}) {
-        return { destination: text(input.destination ?? '', 'Transport destination', 100), agency: text(input.agency ?? '', 'EMS agency', 100), unitIdentifier: text(input.unitIdentifier ?? '', 'Responding apparatus/unit', 100) };
+    function emsDetails(input = {}, shared = {}) {
+        return { destination: fieldText(input.destination ?? '', 'Transport destination', 100,shared['ems.destination']), agency: fieldText(input.agency ?? '', 'EMS agency', 100,shared['ems.agency']), unitIdentifier: fieldText(input.unitIdentifier ?? '', 'Responding apparatus/unit', 100,shared['ems.unitIdentifier']) };
     }
     function normalizeEvent(input) {
         const event = clone(input);
         event.board = board(event.board);
         for (const call of event.calls) {
+            if(call.sharedFields){if(typeof call.sharedFields!=='object'||Array.isArray(call.sharedFields))fail('Invalid shared call fields.');for(const [path,state] of Object.entries(call.sharedFields))if(!Fields.paths.includes(path)||typeof state!=='string'||state.length>400000)fail('Invalid shared call field state.');}
             Object.assign(call, callFields(call));
             delete call.postId;
             call.resourceTasks ||= [];
-            call.ems = call.timestamps.emsRequested ? emsDetails(call.ems || { destination: call.treatmentLocation || '' }) : null;
+            call.ems = call.timestamps.emsRequested ? emsDetails(call.ems || { destination: call.treatmentLocation || '' },call.sharedFields) : null;
             call.treatmentLocation = effectiveDestination(call);
             for (const a of call.assignments) {
                 if (a.stage === 'enroute') a.stage = 'dispatched';
@@ -138,7 +140,7 @@
     }
 
     function callFields(input = {}) {
-        return { reporter: choice(input.reporter || 'Unknown', REPORTERS, 'reporting party'), nature: choice(input.nature || 'Unknown Medical', NATURE_VALUES, 'nature of call'), location: text(input.location ?? '', 'Call location', 120), patient: patient(input.patient) };
+        return { reporter: choice(input.reporter || 'Unknown', REPORTERS, 'reporting party'), nature: choice(input.nature || 'Unknown Medical', NATURE_VALUES, 'nature of call'), location: fieldText(input.location ?? '', 'Call location', 120,input.sharedFields?.location), patient: patient(input.patient,input.sharedFields) };
     }
     function assign(event, call, teamId, now) {
         const team = event.board.teams.find(t => t.id === teamId);
@@ -164,6 +166,7 @@
         const role = context.role || 'dispatcher';
         if (!['dispatcher', 'supervisor'].includes(role)) fail('This account has view-only access.');
         if (!operation || typeof operation.type !== 'string') fail('Invalid action.');
+        if(operation.editId!=null&&(typeof operation.editId!=='string'||!/^[a-zA-Z0-9_-]{8,100}$/.test(operation.editId)))fail('Invalid edit identifier.');
         if (event.status === 'closed' && operation.type !== 'event.reopen') fail('This event is closed. A supervisor can reopen it.');
         const input = clone(operation.data || {});
         let message = '', callId = null, details;
@@ -247,8 +250,19 @@
             callId = call.id; details = clone(call); message = `Created call #${call.number}${input.teamId ? ` and dispatched ${assigned(call)[0].name}` : ''}`;
         } else {
             const call = getCall();
-            if (!['call.reopen', 'call.edit', 'call.patch'].includes(operation.type) && !active(call)) fail('Reopen the call before changing the response.');
-            if (operation.type === 'call.patch') {
+            if (!['call.reopen', 'call.edit', 'call.patch', 'call.collaborate'].includes(operation.type) && !active(call)) fail('Reopen the call before changing the response.');
+            if (operation.type === 'call.collaborate') {
+                if(!Array.isArray(input.fields)||!input.fields.length||input.fields.length>Fields.paths.length)fail('Choose a shared call field to update.');
+                details={changes:[]};call.sharedFields||={};const seen=new Set();
+                for(const field of input.fields){
+                    if(!field||seen.has(field.path)||!Fields.paths.includes(field.path))fail('Choose a valid shared call field.');seen.add(field.path);
+                    if(field.path.startsWith('ems.')&&!call.timestamps.emsRequested)fail('Activate EMS before entering EMS details.');
+                    const before=valueAt(call,field.path),result=Fields.apply(call,field.path,field.update);
+                    call.sharedFields[field.path]=result.state;setAt(call,field.path,result.value);details.changes.push({field:field.path,before,after:result.value});
+                }
+                Object.assign(call,callFields(call));call.resolution=fieldText(call.resolution??'','Resolution',200,call.sharedFields.resolution);call.ems=call.timestamps.emsRequested?emsDetails(call.ems,call.sharedFields):null;call.treatmentLocation=effectiveDestination(call);
+                message='Updated shared '+input.fields.map(field=>field.path.replace('patient.','')).join(', ')+' for call #'+call.number;
+            } else if (operation.type === 'call.patch') {
                 if (!Array.isArray(input.fields) || !input.fields.length || input.fields.length > patchPaths.length) fail('Choose a field to update.');
                 details = { changes: [] };
                 const next = clone(call);
@@ -259,8 +273,8 @@
                     setAt(next, field.path, field.value);
                 }
                 Object.assign(next, callFields(next));
-                next.resolution = text(next.resolution ?? '', 'Resolution', 200);
-                next.ems = next.timestamps.emsRequested ? emsDetails(next.ems) : null;
+                next.resolution = fieldText(next.resolution ?? '', 'Resolution', 200,next.sharedFields?.resolution);
+                next.ems = next.timestamps.emsRequested ? emsDetails(next.ems,next.sharedFields) : null;
                 next.treatmentLocation = effectiveDestination(next);
                 for (const field of input.fields) details.changes.push({ field: field.path, before: valueAt(call, field.path), after: valueAt(next, field.path) });
                 Object.assign(call, next); message = `Updated ${input.fields.map(f => f.path.replace('patient.', '')).join(', ')} for call #${call.number}`;
@@ -346,6 +360,12 @@
                 message = `Reopened call #${call.number}: ${reason}`;
             } else fail('Unknown action.');
             call.updatedAt = now;
+        }
+        if(callId && operation.type!=='call.collaborate') {
+            const before=original.calls.find(call=>call.id===callId),after=event.calls.find(call=>call.id===callId);
+            if(before&&after)for(const path of Fields.paths)if(JSON.stringify(valueAt(before,path))!==JSON.stringify(valueAt(after,path))){
+                after.sharedFields||={};after.sharedFields[path]=Fields.replace(before,path,valueAt(after,path),(operation.editId||context.operationId||context.newId||context.actor+':'+now)+':'+path);
+            }
         }
         event.revision++; event.updatedAt = now;
         return { event, audit: { at: now, actor: context.actor, role, type: operation.type, callId, message, revision: event.revision, ...(details ? { details } : {}) } };

@@ -134,3 +134,7 @@ The access tests use real HTTP requests and synthetic accounts. Offline tests
 exercise real IndexedDB transactions through fake-indexeddb and use the actual
 server for reload, login, and reconnect flows. The repository's DOM fixture
 checks form behavior. Actual browser and device layout still needs visual review.
+## Live shared editing
+
+The shared application advertises collaborative field support in its session response. Updated clients use authenticated `/api/events/:id/live` event streams and CSRF-protected `/api/events/:id/presence` requests. A viewer can watch the stream but cannot publish editing positions or submit shared field updates. Editor names come from the authenticated account. Streams use the same show access rules as the rest of the API and are closed when their sessions are revoked. Presence is temporary and is not stored in the event audit.
+

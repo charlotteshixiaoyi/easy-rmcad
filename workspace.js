@@ -20,6 +20,7 @@
     const when = n => n ? timeFormat.format(n) : 'Not recorded';
     const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
     let mode = 'loading', user = null, csrf = '', current = null, audit = [], eventList = [], training = { schemaVersion: 1, events: [], audit: {} };
+    let collaborativeFieldsEnabled = false;
     let applying = false, busy = false, boardTimer = null, selectedCallId = null, callFilter = 'open', query = '';
     let toastTimer, polling = false, trainingSaveFailed = false;
     let screen = 'shows', workspaceReady = false, showListPaint = '';
@@ -51,9 +52,9 @@
     }
     function makeEngine(eventId) {
         const key = accountKey(user) + ':' + eventId;
-        if (engines.has(key)) { const existing = engines.get(key); existing.user = user; return existing; }
+        if (engines.has(key)) { const existing = engines.get(key); existing.user = user;existing.collaborativeFields=collaborativeFieldsEnabled; return existing; }
         const owner = accountKey(user);
-        const instance = new window.DispatchSync.Engine({ store: offlineStore, user, eventId,
+        const instance = new window.DispatchSync.Engine({ store: offlineStore, user, eventId,collaborativeFields:collaborativeFieldsEnabled,
             api: (path, options) => { if (accountKey(user) !== owner) return Promise.reject(Object.assign(Error('Sign in with the account that made these edits.'), { status: 401 })); return api(path, options); },
             onError: error => { localSaveFailed = true; notify(error.message, true); },
             onChange: view => {
@@ -80,7 +81,7 @@
     }
     async function rememberAccount(locked = false) {
         if (!user) return;
-        await offlineStore.meta('profile:' + accountKey(user), { user, locked, lastEventId: current?.id });
+        await offlineStore.meta('profile:' + accountKey(user), { user, locked, lastEventId: current?.id, collaborativeFields:collaborativeFieldsEnabled });
         await offlineStore.meta('last-profile', accountKey(user));
     }
     const original = { saveBoard, renderBoard, renderVenueMap, renderVenueUnits, renderVenueInspector, renderTimestamps, updateStatus, cycleTeamStatus, moveTeam, deleteTeam, toggleMealBreak, setDispatchMode, setView, undoChange };
@@ -117,7 +118,7 @@
     eventPanel.prepend(eventSwitch, $('new-event'));
     const boardSetup = document.querySelector('.board-setup-strip');
     const boardSetupMenu = document.createElement('details'); boardSetupMenu.className = 'event-menu-board-setup';
-    boardSetupMenu.innerHTML = '<summary>Board setup</summary>'; boardSetupMenu.append(boardSetup);
+    boardSetupMenu.innerHTML = '<summary>Add teams or posts</summary>'; boardSetupMenu.append(boardSetup);
     eventPanel.insertBefore(boardSetupMenu, $('event-edit-action'));
     const headerDisplay = document.createElement('div'); headerDisplay.className = 'event-menu-display'; headerDisplay.innerHTML = '<span>Display</span>';
     headerDisplay.append(document.querySelector('.masthead .appearance-picker')); eventPanel.append(headerDisplay);
@@ -309,7 +310,7 @@
         else { text = syncView ? 'Synced' : 'Connected'; state = 'synced'; }
         if (badge.textContent !== text) badge.textContent = text;
         badge.dataset.state = state;
-        badge.title = mode === 'training' ? 'Training mode. Changes are saved in this browser.' : `${syncLabel()}${user ? ` · ${user.username} (${roleLabel(user.role)})` : ''}`;
+        badge.title = mode === 'training' ? 'Training mode. Changes are saved in this browser.' : `${syncLabel()}${user ? ` · ${user.username} (${roleLabel(user.role)})` : ''}${typeof liveBoard!=='undefined'&&liveBoard?.live?' · Live updates connected':''}`;
         badge.setAttribute('aria-label', `${text}. ${badge.title}`);
     }
     async function api(path, options = {}) {
@@ -403,6 +404,7 @@
         heading.textContent = menu || !ready ? 'Shows' : current?.name || 'Dispatch board';
         heading.title = current && !menu ? `${current.name} · ${current.date} · ${current.venueName || 'Venue not set'}` : 'Shows';
         headerMeta.textContent = current && !menu ? current.venueName || current.date : 'Event EMS';
+        liveBoard?.configure(current,user,mode==='shared'&&collaborativeFieldsEnabled,ready&&!menu);
         paintSharedEdits();
         if (menu || !ready) banner.hidden = true;
     }
@@ -436,6 +438,27 @@
     }
     function callBucket(c) { return C.active(c) ? 'open' : 'closed'; }
     const rowCache = new Map(), expandedCalls = new Set(), expandedResources = new Set(), expandedEMS = new Set(), fieldDrafts = new Map(), fieldSaves = new Map(), rowErrors = new Map(), fieldTimers = new Map(), pressedResponses = new WeakMap();
+    const liveAnnouncement=document.createElement('span');liveAnnouncement.className='sr-only';liveAnnouncement.setAttribute('role','status');liveAnnouncement.setAttribute('aria-live','polite');document.body.append(liveAnnouncement);
+    const liveBoard=window.DispatchLive?new window.DispatchLive.Board({
+        api,
+        save:operation=>{const instance=activeEngine;return localWrite(instance.enqueue(operation));},
+        onInvalid:(id,message)=>showRowError(id,message),
+        onConnection:connected=>{$('connection-state').dataset.live=String(connected);updateConnectionStatus();},
+        onReady:revision=>{if(activeEngine?.state&&revision!==activeEngine.state.confirmed.revision)void refreshSelected();},
+        onDelta:async delta=>{const instance=activeEngine;if(instance?.eventId===delta.id&&!(await instance.acceptDelta(delta)))await refreshSelected(instance);},
+        onAccess:()=>{if(activeEngine)void refreshSelected();},
+        resolveControl:input=>{
+            if(!input?.closest)return null;
+            const row=input.closest('[data-call-id]');if(!row)return null;
+            const select=input.closest('.searchable-select')?.querySelector('select'),field=select||input;
+            const path=field.dataset.callField||(field.hasAttribute('data-outcome-select')?'resolution':field.hasAttribute('data-unit-select')?'unit':field.hasAttribute('data-row-response')||field.hasAttribute('data-unit-response')?'response':field.hasAttribute('data-row-resources')||field.hasAttribute('data-resource-team')?'resources':field.hasAttribute('data-row-ems')?'ems':null);
+            return path?{callId:row.dataset.callId,path,control:input}:null;
+        },
+        getTarget:(id,path)=>{const refs=rowCache.get(id);return refs&&!refs.row.hidden?sharedTarget(refs,path):null;},
+        fieldLabel:path=>sharedFieldNames[path]||path,
+        announce:message=>{liveAnnouncement.textContent=message;}
+    }):null;
+    const sharedField=path=>!!(mode==='shared'&&collaborativeFieldsEnabled&&liveBoard&&window.DispatchFields.paths.includes(path));
     let rowEventId = null, previousFilter = null;
     const valueAt = (call, path) => { const keys = path.split('.'); return keys.length === 2 ? call[keys[0]]?.[keys[1]] ?? '' : call[path]; };
     const rowCall = id => current?.calls.find(c => c.id === id);
@@ -470,7 +493,7 @@
                 continue;
             }
             const paths = new Set(['record', ...(sharedEffects[entry.type] || [])]);
-            if (entry.type === 'call.patch') for (const change of entry.details?.changes || []) if (sharedFieldNames[change.field]) paths.add(change.field);
+            if (entry.type === 'call.patch'||entry.type==='call.collaborate') for (const change of entry.details?.changes || []) if (sharedFieldNames[change.field]) paths.add(change.field);
             if (entry.type === 'call.edit') for (const path of ['reporter','location','nature','patient.age','patient.sex','patient.chiefComplaint']) {
                 if (JSON.stringify(valueAt(entry.details?.before || {},path)) !== JSON.stringify(valueAt(entry.details?.after || {},path))) paths.add(path);
             }
@@ -863,7 +886,8 @@
             if (path === 'reporter') setChoices(input, options(C.REPORTERS, call.reporter), call.reporter);
             if (path === 'nature') setChoices(input, (C.NATURES.includes(call.nature) ? '' : `<option value="${esc(call.nature)}" disabled hidden>${esc(call.nature)}</option>`) + options(C.NATURES, call.nature), call.nature);
             const nextValue = valueAt(call, path) ?? '', editing = document.activeElement === input;
-            if (!editing) input.value = draft?.dirty || draft?.error ? draft.value ?? input.value : nextValue;
+            if(sharedField(path))liveBoard.bind(call,path,input);
+            else if (!editing) input.value = draft?.dirty || draft?.error ? draft.value ?? input.value : nextValue;
             else if (!draft?.dirty && !draft?.error && !fieldSaves.has(fieldKey(call.id,path)) && !queue.some(entry => entry.operation.callId === call.id && entry.operation.type === 'call.patch' && entry.operation.data.fields.some(field => field.path === path))) {
                 // A field left focused after saving is still eligible for shared updates.
                 // Preserve its caret and move its clean editing baseline to the new value.
@@ -941,6 +965,7 @@
         empty.querySelector('td').textContent = needle ? 'No matching calls.' : callFilter === 'closed' ? 'No closed calls.' : !showClinicPatients && open.some(inClinicCare) ? 'No visible open calls.' : 'No open calls.';
         renderResponseTimers();
         paintSharedEdits();
+        liveBoard?.paint();
         $('call-post-suggestions').innerHTML = (selectedVenue === 'bill-graham' ? venuePosts : []).map(p => `<option value="${esc(p.name)}"></option>`).join('');
     }
     function showRowError(id, message) { if (id) rowErrors.set(id, message); notify(message, true); renderCalls(); }
@@ -949,8 +974,19 @@
         const key = fieldKey(call.id, input.dataset.callField);
         if (!fieldDrafts.has(key)) fieldDrafts.set(key, { expected: C.clone(valueAt(call, input.dataset.callField) ?? ''), dirty: false });
     }
+    async function commitSharedField(input,replace=false) {
+        const call=rowCall(input.dataset.callId),path=input.dataset.callField;if(!call||readonly())return false;
+        let value=input.value;if(path==='patient.age'&&String(value).trim().endsWith('.'))value=Number(value);
+        const key=fieldKey(call.id,path);clearTimeout(fieldTimers.get(key));fieldTimers.delete(key);
+        try{
+            const ok=await liveBoard.edit(call,path,input,value,replace);
+            if(ok){fieldDrafts.delete(key);rowErrors.delete(call.id);if(activeEngine?.state.drafts?.[key])await localWrite(activeEngine.draft(key,null));}
+            return ok;
+        }catch(error){showRowError(call.id,error.message);return false;}
+    }
     function commitField(input) {
         const call = rowCall(input.dataset.callId); if (!call || readonly()) return Promise.resolve(false);
+        if(sharedField(input.dataset.callField))return commitSharedField(input);
         const path = input.dataset.callField, key = fieldKey(call.id, path), draft = fieldDrafts.get(key) || { expected: valueAt(call, path), dirty: true };
         clearTimeout(fieldTimers.get(key)); fieldTimers.delete(key);
         const value = path === 'patient.age' ? input.value.trim() === '' ? '' : Number(input.value) : input.value.trim();
@@ -1055,8 +1091,10 @@
     }
     async function saveFieldsBeforeClose(id) {
         const refs = rowCache.get(id); if (!refs) return false;
+        if(queue.some(entry=>entry.operation.callId===id&&entry.status==='conflict')){notify('Review the conflicting changes for this call before closing it.',true);return false;}
         closeChoice();
         for (const [path, input] of refs.fields) {
+            if(sharedField(path)){const binding=liveBoard.get(id,path);if(binding){if(binding.composing||binding.invalid){notify('Finish or correct the current field before closing.',true);return false;}if(!(await binding.pending))return false;}continue;}
             const draft = fieldDrafts.get(fieldKey(id, path));
             if (draft?.dirty && !(await commitField(input))) return false;
         }
@@ -1241,6 +1279,7 @@
         return Promise.all(saves).then(results => results.every(Boolean));
     }
     function executeOperation(operation) {
+        if(operation.callId&&operation.type!=='call.collaborate')operation.editId||=uid();
         if (boardTimer && !['board.replace', 'board.patch', 'notes.update'].includes(operation.type)) void flushBoard();
         if (readonly() && !(operation.type === 'event.reopen' && current && user?.role === 'supervisor')) { notify('This event is read-only.', true); return Promise.resolve(false); }
         if (operation.type === 'call.create' && !operation.callId) operation.callId = uid();
@@ -1414,7 +1453,7 @@
         const key = await offlineStore.meta('last-profile'), profile = key && await offlineStore.meta('profile:' + key);
         if (!profile || profile.locked || profile.user.mustChangePassword) return false;
         const cached = await offlineStore.list(key); if (!cached.length) return false;
-        mode = 'shared'; user = profile.user; csrf = '';
+        mode = 'shared'; user = profile.user; csrf = '';collaborativeFieldsEnabled=profile.collaborativeFields===true;
         eventList = cached.map(item => item.confirmed);
         const selected = cached.find(item => item.confirmed.id === profile.lastEventId) || cached[0];
         activeEngine = makeEngine(selected.confirmed.id); await activeEngine.open();
@@ -1436,7 +1475,7 @@
             if (!response.ok) throw new Error('The shared server is unavailable.');
             const session = await response.json();
             if (session.mode !== 'shared') throw new Error('The server returned an unexpected response.');
-            mode = 'shared'; user = session.user; csrf = session.csrf || '';
+            mode = 'shared'; user = session.user; csrf = session.csrf || '';collaborativeFieldsEnabled=session.features?.collaborativeFields===true;
             try { localStorage.setItem('ems-dispatch-shared-origin', '1'); } catch {}
             if (session.authenticated) {
                 const profile = await offlineStore.meta('profile:' + accountKey(user));
@@ -1489,7 +1528,11 @@
         const official = activeEngine?.state.confirmed;
         openDialog('Review saved changes', `<p>Your edits remain saved on this device. Choose which version to use. Other calls can keep syncing.</p>${conflicts.map(entry => {
             const operation = entry.operation, call = official.calls.find(c => c.id === operation.callId);
-            const fields = operation.type === 'call.patch' ? operation.data.fields.map(field => `<div class="conflict-values"><strong>${esc(sharedFieldNames[field.path] || field.path.replace('patient.', ''))}</strong><p>Synced: ${esc(valueAt(call || {}, field.path))}</p><p>Your edit: ${esc(field.value)}</p></div>`).join('') : `<p>${esc(entry.error || 'The saved record changed.')}</p><p>Your pending action: ${esc(operation.type.replaceAll('.', ' '))}${operation.data?.stage ? ': ' + esc(C.STAGES[operation.data.stage] || operation.data.stage) : ''}</p>`;
+            const fields = ['call.patch','call.collaborate'].includes(operation.type) ? operation.data.fields.map(field => {
+                let local=field.value;
+                if(operation.type==='call.collaborate')try{local=window.DispatchFields.preview(call,field.path,queue.filter(item=>item.operation.type==='call.collaborate'&&item.operation.callId===operation.callId).flatMap(item=>item.operation.data.fields.filter(change=>change.path===field.path).map(change=>change.update)));}catch{local='Local shared edit retained in the event backup';}
+                return `<div class="conflict-values"><strong>${esc(sharedFieldNames[field.path] || field.path.replace('patient.', ''))}</strong><p>Synced: ${esc(valueAt(call || {}, field.path))}</p><p>Your edit: ${esc(local)}</p></div>`;
+            }).join('') : `<p>${esc(entry.error || 'The saved record changed.')}</p><p>Your pending action: ${esc(operation.type.replaceAll('.', ' '))}${operation.data?.stage ? ': ' + esc(C.STAGES[operation.data.stage] || operation.data.stage) : ''}</p>`;
             return `<section class="conflict-entry"><h3>${call ? 'Call #' + call.number : operation.callId ? 'New call' : 'Unit board'}</h3>${fields}<div class="dialog-actions"><button type="button" class="secondary-btn" data-resolve-change="${esc(entry.requestId)}" data-keep-change="false">Use synced record</button>${user?.role === 'viewer' || syncView?.accessDenied ? '' : `<button type="button" class="primary-btn" data-resolve-change="${esc(entry.requestId)}" data-keep-change="true">${operation.type === 'call.patch' ? 'Keep my edit' : 'Retry after review'}</button>`}</div></section>`;
         }).join('') || '<p>All conflicts have been reviewed.</p>'}`, 'conflicts', true);
     }
@@ -1586,6 +1629,7 @@
             try {
                 const entry = queue.find(item => item.requestId === button.dataset.resolveChange);
                 await localWrite(activeEngine.resolve(button.dataset.resolveChange, button.dataset.keepChange === 'true'));
+                if(entry?.operation.type==='call.collaborate')liveBoard?.reset(entry.operation.callId,entry.operation.data.fields.map(field=>field.path));
                 if (entry?.operation.type === 'call.patch') for (const field of entry.operation.data.fields) {
                     const key = fieldKey(entry.operation.callId,field.path), draft = fieldDrafts.get(key);
                     const value = field.path === 'patient.age' ? String(draft?.value ?? '').trim() === '' ? '' : Number(draft.value) : String(draft?.value ?? '').trim();
@@ -1644,7 +1688,7 @@
         try {
             if (form.id === 'login-form') {
                 setBusy(true);
-                try { const result = await api('login', { method: 'POST', body: JSON.stringify(fields) }); user = result.user; csrf = result.csrf; mode = 'shared'; dialog.close(); setBusy(false); await afterLogin(); }
+                try { const result = await api('login', { method: 'POST', body: JSON.stringify(fields) }); user = result.user; csrf = result.csrf;collaborativeFieldsEnabled=result.features?.collaborativeFields===true; mode = 'shared'; dialog.close(); setBusy(false); await afterLogin(); }
                 finally { setBusy(false); }
             } else if (form.id === 'password-form') {
                 if (fields.password !== fields.confirmation) return dialogError('The new passwords do not match.');
@@ -1722,9 +1766,9 @@
                 if (activeEngine) { activeEngine.status = 'sign-in'; await activeEngine.change(state => { state.authRequired = true; }); }
                 return;
             }
-            user = session.user; csrf = session.csrf || '';
+            user = session.user; csrf = session.csrf || '';if(session.features)collaborativeFieldsEnabled=session.features.collaborativeFields===true;
             if (screen === 'shows') await refreshEventList();
-            for (const instance of engines.values()) if (instance.userId === accountKey(user)) { instance.user = user; await refreshSelected(instance); }
+            for (const instance of engines.values()) if (instance.userId === accountKey(user)) { instance.user = user;if(instance===activeEngine&&liveBoard?.live){await instance.reload();await instance.sync();}else await refreshSelected(instance); }
         } catch { if (activeEngine) { activeEngine.status = 'offline'; activeEngine.emit(); } }
         finally { polling = false; }
     }, 3000);
@@ -1738,11 +1782,18 @@
     });
     dock.addEventListener('input', e => {
         const input = e.target; if (!input.dataset.callField) return;
+        if(sharedField(input.dataset.callField)){
+            const binding=liveBoard.get(input.dataset.callId,input.dataset.callField);
+            if(binding?.composing||e.isComposing){const key=fieldKey(input.dataset.callId,input.dataset.callField);void localWrite(activeEngine.draft(key,{expected:binding?.compositionExpected??valueAt(rowCall(input.dataset.callId),input.dataset.callField),value:input.value,dirty:true,composition:true})).catch(()=>{});return;}
+            void commitSharedField(input);return;
+        }
         beginField(input); const key = fieldKey(input.dataset.callId, input.dataset.callField), draft = fieldDrafts.get(key);
         if (draft) { draft.dirty = true; draft.error = false; draft.value = input.value; if (mode === 'shared') void localWrite(activeEngine.draft(key, draft)).catch(() => {}); }
         clearTimeout(fieldTimers.get(key)); fieldTimers.set(key, setTimeout(() => { void commitField(input); }, 700));
         paintSharedEdits();
     });
+    dock.addEventListener('compositionstart',e=>{const input=e.target;if(sharedField(input.dataset.callField)){const binding=liveBoard.get(input.dataset.callId,input.dataset.callField);binding?.startComposition();}});
+    dock.addEventListener('compositionend',e=>{const input=e.target;if(sharedField(input.dataset.callField)){const binding=liveBoard.get(input.dataset.callId,input.dataset.callField);if(binding)binding.composing=false;void commitSharedField(input);}});
     dock.addEventListener('focusout', e => {
         if (e.target.dataset.callField) { void commitField(e.target); renderCalls(); }
         if (e.target.hasAttribute('data-unit-select')) renderCalls();
@@ -1766,8 +1817,8 @@
         const refs = rowCache.get(call.id); refs.outcomeSelect.dataset.custom = String(input.value === '__other__');
         refs.row.querySelector('.custom-outcome').hidden = input.value !== '__other__';
         const text = refs.fields.get('resolution');
-        if (input.value === '__other__') { text.value = OUTCOMES.includes(call.resolution) ? '' : call.resolution; text.focus(); return; }
-        text.value = input.value; await commitField(text); renderCalls();
+        if (input.value === '__other__') { text.value = OUTCOMES.includes(call.resolution) ? '' : call.resolution;if(sharedField('resolution'))await commitSharedField(text,true);text.focus(); return; }
+        text.value = input.value;if(sharedField('resolution'))await commitSharedField(text,true);else await commitField(text); renderCalls();
     }
     dock.addEventListener('change', async e => {
         const input = e.target, row = input.closest('[data-call-id]'), call = rowCall(row?.dataset.callId);
@@ -1827,6 +1878,7 @@
         const input = e.target;
         if (!input.dataset.callField) return;
         const call = rowCall(input.dataset.callId); if (!call) return;
+        if(sharedField(input.dataset.callField)&&(e.ctrlKey||e.metaKey)&&['z','y'].includes(e.key.toLowerCase())){const binding=liveBoard.get(call.id,input.dataset.callField);if(binding){e.preventDefault();e.stopPropagation();void binding.undoEdit(e.key.toLowerCase()==='y'||e.shiftKey);}return;}
         if (e.key === 'Escape') {
             const key = fieldKey(call.id, input.dataset.callField), draft = fieldDrafts.get(key);
             if (!draft?.dirty && !draft?.error) return;

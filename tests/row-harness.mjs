@@ -11,6 +11,8 @@ const source = name => fs.readFileSync(new URL(name, root), 'utf8');
 const require = createRequire(import.meta.url);
 const Core = require('../dispatch-core.js');
 const Notes = require('../note-crdt.js');
+const Fields = require('../shared-fields.js');
+const YJS = require('yjs');
 const Storage = require('../offline-store.js');
 const originalQueryAll = Element.prototype.querySelectorAll;
 Element.prototype.querySelectorAll = function (selector) {
@@ -61,10 +63,10 @@ export async function harness(fetcher, options = {}) {
     class TestURL extends URL { static createObjectURL(blob) { lastBlob = blob; return 'blob:test'; } static revokeObjectURL() {} }
     const NativeDate = Date;
     const RuntimeDate = options.clock ? class extends NativeDate { constructor(...args) { super(...(args.length ? args : [options.clock.now])); } static now() { return options.clock.now; } } : NativeDate;
-    const context = vm.createContext({ document, navigator: {}, DispatchNotes: Notes, DispatchStorage: Storage, dispatchOfflineStore: options.offlineStore || new Storage.MemoryStore(), location: { protocol: fetcher ? 'https:' : 'file:', href: 'file:///training.html' }, localStorage: { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, String(value)) }, crypto: { randomUUID }, CSS: { escape: s => s }, Intl, Date: RuntimeDate, Set, Map, JSON, Math, Object, Number, String, Array, Blob, URL: TestURL, FormData: FormFields, AbortController, AbortSignal, fetch: fetcher, innerWidth: 1440, innerHeight: 1000, scrollY: 0, scrollX: 0, getComputedStyle: () => ({}), requestAnimationFrame: () => 1, cancelAnimationFrame() {}, setInterval: fn => { intervals.push(fn); return intervals.length; }, setTimeout: (fn, ms) => { timers.set(++timerId, { fn, ms }); return timerId; }, clearTimeout: id => timers.delete(id), confirm: () => true, addEventListener() {}, print() {}, console });
+    const context = vm.createContext({ document, navigator: {}, DispatchNotes: Notes, DispatchFields:Fields, YJS, DispatchStorage: Storage, dispatchOfflineStore: options.offlineStore || new Storage.MemoryStore(), location: { protocol: fetcher ? 'https:' : 'file:', href: 'file:///training.html' }, localStorage: { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, String(value)) }, crypto: { randomUUID }, CSS: { escape: s => s }, Intl, Date: RuntimeDate, Set, Map, JSON, Math, Object, Number, String, Array, Blob, URL: TestURL, FormData: FormFields, AbortController, AbortSignal, fetch: fetcher, innerWidth: 1440, innerHeight: 1000, scrollY: 0, scrollX: 0, getComputedStyle: () => ({}), requestAnimationFrame: () => 1, cancelAnimationFrame() {}, setInterval: fn => { intervals.push(fn); return intervals.length; }, setTimeout: (fn, ms) => { timers.set(++timerId, { fn, ms }); return timerId; }, clearTimeout: id => timers.delete(id), confirm: () => true, addEventListener() {}, print() {}, console });
     context.window = context;
     const run = code => vm.runInContext(code, context);
-    for (const name of ['appearance.js', 'board.js', 'dispatch-core.js', 'sync-engine.js', 'workspace.js']) run(source(name));
+    for (const name of ['appearance.js', 'board.js', 'dispatch-core.js', 'sync-engine.js', 'live-board.js', 'workspace.js']) run(source(name));
     for (let i = 0; i < 160; i++) await Promise.resolve();
     const el = id => document.getElementById(id);
     // Board-focused tests enter a show through the same menu action as a user.

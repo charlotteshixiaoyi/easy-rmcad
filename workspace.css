@@ -1049,3 +1049,15 @@
 @keyframes shared-edit-arrival { from { background-color: var(--shared-soft); } to { background-color: transparent; } }
 @media (prefers-reduced-motion: reduce) { .shared-edit-mark { animation: none; } }
 @media screen and (max-width: 1000px) { .dispatch-call-row > th.shared-edit-mark { position: relative; } }
+
+/* Presence is separate from a saved-change highlight and never replaces an input. */
+.has-collaborative-editor { position: relative; }
+.collaborative-editor-badge {
+    position: absolute; z-index: 8; top: -6px; right: 5px; max-width: calc(100% - 10px);
+    padding: 1px 4px; border-radius: 3px; background: var(--shared-ink); color: var(--shared-badge-text);
+    font: 600 10px/14px var(--font-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none;
+}
+.collaborative-caret { position: absolute; z-index: 7; width: 2px; background: var(--shared-ink); pointer-events: none; }
+.collaborative-caret-mirror { box-sizing: border-box; position: absolute; top: 0; left: 0; visibility: hidden; pointer-events: none; overflow: hidden; overflow-wrap: break-word; }
+.has-collaborative-editor .shared-editor-badge { display: none; }
+#connection-state[data-live="true"][data-state="synced"]::before { content: ''; display: inline-block; width: 5px; height: 5px; margin-right: 5px; border-radius: 50%; background: currentColor; vertical-align: 1px; }

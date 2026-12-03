@@ -6,6 +6,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { createApplication } from '../server/app.mjs';
 import { harness } from './row-harness.mjs';
 const { IndexedStore } = createRequire(import.meta.url)('../offline-store.js');
+const { project } = createRequire(import.meta.url)('../sync-engine.js');
 async function until(check) {
     const deadline = Date.now() + 10000;
     while (!(await check())) { assert.ok(Date.now() < deadline, 'Workspace did not reach the expected state'); await new Promise(resolve => setTimeout(resolve, 10)); }
@@ -35,7 +36,7 @@ test('the complete workspace survives offline reload, reconnect and expired logi
     const input = row.querySelector('[data-call-field="patient.chiefComplaint"]'); input.focus(); input.value = 'Offline draft retained';
     await input.fire('input').done;
     const key = manager.id + ':' + snapshot.event.id;
-    await until(async () => (await first.offlineStore.read(key))?.drafts?.[id + ':patient.chiefComplaint']?.value === 'Offline draft retained');
+    await until(async () => {const state=await first.offlineStore.read(key);return state&&state.queue.some(entry=>entry.operation.type==='call.collaborate')&&project(state,manager).event.calls.find(call=>call.id===id)?.patient.chiefComplaint==='Offline draft retained';});
     await until(() => first.el('connection-state').textContent.includes('Offline'));
     assert.equal(first.el('new-call').disabled, false);
     const second = await harness(fetcher, { offlineStore: local() });

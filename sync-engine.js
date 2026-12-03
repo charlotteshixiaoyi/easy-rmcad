@@ -1,13 +1,13 @@
 (function (root, factory) {
-    if (typeof module === 'object' && module.exports) module.exports = factory(require('./dispatch-core.js'));
-    else root.DispatchSync = factory(root.DispatchCore);
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (C) {
+    if (typeof module === 'object' && module.exports) module.exports = factory(require('./dispatch-core.js'), require('./shared-fields.js'));
+    else root.DispatchSync = factory(root.DispatchCore,root.DispatchFields);
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (C, Fields) {
     'use strict';
     const copy = C.clone, id = () => globalThis.crypto.randomUUID();
     const at = (object, path) => path.split('.').reduce((value, key) => value?.[key], object);
-    const groups = operation => operation.callId ? ['call:' + operation.callId] : operation.type === 'notes.update' ? ['notes'] : operation.type === 'board.patch' ? operation.data.fields.map(field => field.path.slice(0, 2).join(':')) : [operation.type];
+    const groups = operation => operation.type === 'call.collaborate' ? operation.data.fields.map(field=>'field:'+operation.callId+':'+field.path) : operation.callId ? ['call:' + operation.callId] : operation.type === 'notes.update' ? ['notes'] : operation.type === 'board.patch' ? operation.data.fields.map(field => field.path.slice(0, 2).join(':')) : [operation.type];
     function signature(event, operation) {
-        if (operation.type === 'notes.update' || operation.type === 'board.patch') return null;
+        if (['notes.update','board.patch','call.collaborate'].includes(operation.type)) return null;
         if (operation.type === 'call.create') return event.status;
         const call = event.calls.find(c => c.id === operation.callId);
         if (!call) return null;
@@ -39,8 +39,8 @@
     }
     const fieldConflictMessage = 'Another dispatcher updated this field. Review both versions.';
     const draftValue = (path, draft) => path === 'patient.age' ? String(draft.value ?? '').trim() === '' ? '' : Number(draft.value) : String(draft.value ?? '').trim();
-    function recoverFieldConflicts(state, user) {
-        const drafts = Object.entries(state.drafts || {}).filter(([,draft]) => draft?.error && Object.hasOwn(draft, 'value'));
+    function recoverFieldConflicts(state, user, includeDirty=false) {
+        const drafts = Object.entries(state.drafts || {}).filter(([,draft]) => (draft?.error||includeDirty&&draft?.dirty) && Object.hasOwn(draft, 'value'));
         if (!drafts.length) return;
         const event = project(state, user).event;
         for (const [key, draft] of drafts) {
@@ -51,10 +51,12 @@
             if (JSON.stringify(value) === JSON.stringify(at(call, path))) { delete state.drafts[key]; continue; }
             const existing = state.queue.find(entry => entry.operation.type === 'call.patch' && entry.operation.callId === callId && entry.operation.data.fields.some(field => field.path === path && JSON.stringify(field.value) === JSON.stringify(value)));
             if (existing) { delete state.drafts[key]; continue; }
-            const operation = { type: 'call.patch', callId, data: { fields: [{ path, expected: copy(draft.expected), value }] } };
+            const requestId=id(),operation = { type: 'call.patch', callId,editId:requestId, data: { fields: [{ path, expected: copy(draft.expected), value }] } };
             const now = Math.max(Date.now(), event.updatedAt + 1), options = { now, actor: user.username, role: user.role, newId: callId };
-            try { if (!isFieldConflict(event, operation, options)) continue; } catch { continue; }
-            state.queue.push({ requestId: id(), operation, signature: signature(event, operation), at: now, newId: callId, status: 'conflict', body: null, error: fieldConflictMessage });
+            let conflict=false;
+            try {try{C.applyOperation(event,operation,options);}catch(error){if(!isFieldConflict(event,operation,options))throw error;conflict=true;}}catch{continue;}
+            if(!conflict&&!includeDirty)continue;
+            state.queue.push({ requestId, operation, signature: signature(event, operation), at: now, newId: callId, status: conflict?'conflict':'pending', body: null, ...(conflict?{error:fieldConflictMessage}:{}) });
             delete state.drafts[key];
         }
     }
@@ -88,16 +90,17 @@
         return fields;
     }
     class Engine {
-        constructor({ store, user, eventId, api, onChange = () => {}, onError = () => {} }) {
+        constructor({ store, user, eventId, api, onChange = () => {}, onError = () => {},collaborativeFields=false }) {
             Object.assign(this, { store, user, eventId, api, onChange, onError });
             this.userId = user.id || user.username; this.key = this.userId + ':' + eventId; this.status = 'local'; this.serial = Promise.resolve();
+            this.collaborativeFields=collaborativeFields;
         }
         async open(snapshot) {
             this.state = await this.store.mutate(this.key, previous => {
                 if (!previous && !snapshot) throw Error('Download this event while connected before opening it offline.');
                 const state = previous || { key: this.key, userId: this.userId, confirmed: snapshot.event, audit: snapshot.audit || [], queue: [], drafts: {} };
                 if (snapshot && snapshot.event.revision >= state.confirmed.revision && !state.isNew) { state.confirmed = copy(snapshot.event); state.audit = copy(snapshot.audit || []); }
-                recoverFieldConflicts(state, this.user);
+                recoverFieldConflicts(state, this.user,this.collaborativeFields);
                 project(state, this.user); return state;
             });
             this.emit(); return this;
@@ -110,6 +113,7 @@
         enqueue(operation) {
             const requestId = id();
             operation = copy(operation);
+            if(operation.callId&&operation.type!=='call.collaborate')operation.editId||=requestId;
             if (operation.type === 'call.create' && !operation.callId) operation.callId = id();
             if (operation.type === 'call.resource.add' && !operation.taskId) operation.taskId = id();
             return this.change(state => {
@@ -118,9 +122,25 @@
                 const options = { now, actor: this.user.username, role: this.user.role, newId: operation.callId || requestId };
                 let conflict = false;
                 try { C.applyOperation(view, copy(operation), options); }
-                catch (error) { if (!isFieldConflict(view, operation, options)) throw error; conflict = true; }
-                state.queue.push({ requestId, operation: copy(operation), signature: signature(view, operation), at: now, newId: operation.callId || requestId, status: conflict ? 'conflict' : 'pending', body: null, ...(conflict ? { error: fieldConflictMessage } : {}) });
-            }).then(() => { void this.sync(); return true; });
+                catch (error) {
+                    let oversized=false;
+                    if(operation.type==='call.collaborate'&&operation.data.fields.length===1&&['supervisor','dispatcher'].includes(this.user.role)&&view.status==='open'){
+                        const field=operation.data.fields[0],call=view.calls.find(item=>item.id===operation.callId);
+                        if(call&&Fields.isText(field.path)&&(!field.path.startsWith('ems.')||call.timestamps.emsRequested))try{oversized=Fields.preview(call,field.path,[field.update]).length>Fields.limits[field.path];}catch{}
+                    }
+                    if(!oversized&&!isFieldConflict(view, operation, options))throw error;
+                    conflict=true;
+                }
+                if(operation.type==='call.collaborate'&&!conflict&&operation.data.fields.length===1){
+                    const path=operation.data.fields[0].path;
+                    if(state.queue.some(entry=>entry.status==='conflict'&&entry.operation.type==='call.collaborate'&&entry.operation.callId===operation.callId&&entry.operation.data.fields.some(field=>field.path===path))){
+                        state.queue=state.queue.filter(entry=>entry.operation.type!=='call.collaborate'||entry.operation.callId!==operation.callId||!entry.operation.data.fields.some(field=>field.path===path));
+                    }
+                    const previous=[...state.queue].reverse().find(entry=>entry.operation.type==='call.collaborate'&&entry.operation.callId===operation.callId&&!entry.body&&entry.status==='pending'&&entry.operation.data.fields.length===1&&entry.operation.data.fields[0].path===operation.data.fields[0].path);
+                    if(previous){previous.operation.data.fields[0].update=Fields.merge([previous.operation.data.fields[0].update,operation.data.fields[0].update]);previous.at=now;return;}
+                }
+                state.queue.push({ requestId, operation: copy(operation), signature: signature(view, operation), at: now, newId: operation.callId || requestId, status: conflict ? 'conflict' : 'pending', body: null, ...(conflict ? { error:operation.type==='call.collaborate'?'Merged text exceeds this field’s length limit. Shorten it or review the saved versions.':fieldConflictMessage } : {}) });
+            }).then(() => {if(operation.type==='call.collaborate'){if(!this.collabTimer)this.collabTimer=setTimeout(()=>{this.collabTimer=null;void this.sync();},80);}else void this.sync();return true;});
         }
         async create(event, meta, board) {
             await this.change(state => { state.isNew = true; state.confirmed = copy(event); state.queue.unshift({ requestId: id(), operation: { type: 'event.create', data: { meta: copy(meta), board: copy(board) } }, at: Date.now(), status: 'pending', body: null }); });
@@ -137,11 +157,42 @@
                 recoverFieldConflicts(state, this.user);
             });
         }
+        async acceptDelta(delta) {
+            if(delta.id!==this.eventId)return false;
+            if(delta.revision<=this.state.confirmed.revision)return true;
+            let accepted=false;
+            await this.change(state=>{
+                if(delta.revision<=state.confirmed.revision){accepted=true;return;}
+                if(delta.baseRevision!==state.confirmed.revision)return;
+                const event=state.confirmed;
+                Object.assign(event,copy(delta.meta||{}),{revision:delta.revision});if(delta.board)event.board=copy(delta.board);
+                for(const call of delta.calls||[]){const index=event.calls.findIndex(item=>item.id===call.id);if(index<0)event.calls.push(copy(call));else event.calls[index]=copy(call);}
+                const known=new Set((state.audit||[]).map(entry=>entry.id||entry.requestId));
+                for(const entry of delta.audit||[])if(!known.has(entry.id||entry.requestId))state.audit.push(copy(entry));
+                const acknowledged=new Set((delta.audit||[]).map(entry=>entry.requestId));state.queue=state.queue.filter(entry=>!acknowledged.has(entry.requestId));
+                state.authRequired=false;state.accessDenied=false;recoverFieldConflicts(state,this.user);accepted=true;
+            });return accepted;
+        }
         async reload() { await this.serial.catch(() => {}); const state = await this.store.read(this.key); if (state) { this.state = state; this.emit(); } }
         async draft(key, value) { await this.change(state => { state.drafts ||= {}; if (value == null) delete state.drafts[key]; else state.drafts[key] = value; }); }
         async resolve(requestId, keep) {
             await this.change(state => {
                 const entry = state.queue.find(e => e.requestId === requestId); if (!entry) return;
+                if(entry.operation.type==='call.collaborate'){
+                    const callId=entry.operation.callId,call=state.confirmed.calls.find(item=>item.id===callId),paths=entry.operation.data.fields.map(field=>field.path),replacement=[];
+                    for(const path of paths){
+                        const updates=state.queue.filter(item=>item.operation.type==='call.collaborate'&&item.operation.callId===callId).flatMap(item=>item.operation.data.fields.filter(field=>field.path===path).map(field=>field.update));
+                        if(keep){const value=Fields.preview(call,path,updates),doc=Fields.open(call,path);try{Fields.edit(doc,path,value,{replace:true});replacement.push({path,update:Fields.snapshot(doc)});}finally{doc.destroy();}}
+                    }
+                    const operation={type:'call.collaborate',callId,data:{fields:replacement}},now=Date.now();
+                    if(keep)C.applyOperation(state.confirmed,operation,{now,actor:this.user.username,role:this.user.role,newId:callId});
+                    state.queue=state.queue.filter(item=>{
+                        if(item.operation.type!=='call.collaborate'||item.operation.callId!==callId)return true;
+                        return !item.operation.data.fields.some(field=>paths.includes(field.path));
+                    });
+                    for(const path of paths)delete state.drafts[callId+':'+path];
+                    if(keep)state.queue.unshift({requestId:id(),operation,at:now,newId:callId,status:'pending',body:null,signature:null});return;
+                }
                 state.queue = state.queue.filter(e => e !== entry);
                 if (entry.operation.type === 'call.patch') for (const field of entry.operation.data.fields) {
                     const key = entry.operation.callId + ':' + field.path, draft = state.drafts?.[key];
@@ -158,6 +209,7 @@
             void this.sync();
         }
         sync() {
+            clearTimeout(this.collabTimer);this.collabTimer=null;
             if (this.flight) return this.flight;
             this.flight = this.run().catch(error => { this.onError(error); }).finally(() => { this.flight = null; });
             return this.flight;
@@ -167,7 +219,7 @@
             const blocked = new Set(); let attempts = 0;
             while (attempts++ < 100) {
                 await this.reload(); blocked.clear();
-                const entry = this.state.queue.find(item => { const keys = groups(item.operation); if (item.status === 'conflict') { keys.forEach(key => blocked.add(key)); return false; } return !keys.some(key => blocked.has(key)); });
+                const entry = this.state.queue.find(item => { const keys = groups(item.operation); if (item.status === 'conflict') { keys.forEach(key => blocked.add(key)); return false; }if(item.operation.callId&&item.operation.type!=='call.create'&&!this.state.confirmed.calls.some(call=>call.id===item.operation.callId)&&this.state.queue.some(entry=>entry.operation.type==='call.create'&&entry.operation.callId===item.operation.callId))return false;return !keys.some(key => blocked.has(key)); });
                 if (!entry) { this.status = this.state.queue.some(item => item.status === 'conflict') ? 'review' : 'synced'; this.emit(); return; }
                 // Persist the exact request before sending, so a lost response can be retried after reload.
                 await this.change(state => { const own = state.queue.find(item => item.requestId === entry.requestId); if (own && !own.body) own.body = own.operation.type === 'event.create' ? { requestId: own.requestId, id: this.eventId, occurredAt: own.at, ...own.operation.data } : { requestId: own.requestId, revision: state.confirmed.revision, operation: copy(own.operation), occurredAt: own.at }; });
@@ -177,11 +229,12 @@
                     const result = await this.api(own.operation.type === 'event.create' ? 'events' : `events/${encodeURIComponent(this.eventId)}/actions`, { method: 'POST', body: JSON.stringify(own.body) });
                     await this.change(state => { if (result.event.revision >= state.confirmed.revision) { state.confirmed = copy(result.event); state.audit = copy(result.audit || []); } state.queue = state.queue.filter(item => item.requestId !== own.requestId); state.isNew = false; state.authRequired = false; });
                 } catch (error) {
+                    if(!this.state.queue.some(entry=>entry.requestId===own.requestId))continue;
                     if (error.status === 409 && error.data?.event) {
                         await this.change(state => {
                             state.confirmed = copy(error.data.event); state.audit = copy(error.data.audit || []);
                             const pending = state.queue.find(item => item.requestId === own.requestId); if (!pending) return;
-                            const safe = ['notes.update', 'board.patch'].includes(pending.operation.type) || signature(state.confirmed, pending.operation) === pending.signature;
+                            const safe = ['notes.update', 'board.patch','call.collaborate'].includes(pending.operation.type) || signature(state.confirmed, pending.operation) === pending.signature;
                             if (safe) { pending.body = null; } else { pending.status = 'conflict'; pending.error = 'Another dispatcher changed this record. Review both versions.'; }
                         });
                         continue;

@@ -19,7 +19,7 @@ Run `npm run dev` and open http://localhost:8080.
 
 - Check that entry opens the Shows menu with show name, venue, date, and Dispatch. Filter by preset and custom venues, open a show, and return using Shows. Check top navigation and Log out in shared mode. Create shows using each preset venue and a custom venue.
 - Check the Calls toolbar, Level, and all call columns at your normal laptop width and in fullscreen.
-- Check that the compact header shows the current show, venue, clock, save state, and navigation. Open Event tools to change show or year, create an event, and use Board setup. Check both themes and fullscreen.
+- Check that the compact header shows the current show, venue, clock, save state, and navigation. Open Event tools to change show or year, create an event, and use Add teams or posts. Check both themes and fullscreen.
 - Edit the event venue from Bill Graham to another venue. The map tab should disappear and fullscreen should keep the board. Restore Bill Graham and confirm the map is available.
 - Create a call, assign a unit, and advance it through arrival at Main Medical. The marker should move to Main Medical. Clear unit should leave blue In clinic care while making the unit available.
 - Activate 911 with no EMS details entered. It should stay in place. Click 911 to show or hide Transport destination, EMS agency, and Responding apparatus/unit directly under the call.
@@ -31,14 +31,17 @@ The functional checks use an in-memory DOM. Browser layout needs the review belo
 
 ## Shared edit indicators
 
-`npm run test:collaboration` checks remote author attribution, initial-load suppression, highlight expiry, unit updates, unchanged local input nodes, and preserved drafts, searches, and conflict handling.
+`npm run test:collaboration` checks the shared field model, concurrent text and choice edits, raw whitespace, cursor positions, deterministic older actions, draft upgrades, durable retries, length-limit recovery, stream authentication, show isolation, editor presence, role revocation, and compatibility with servers without the new features. It also retains the earlier highlight and draft checks.
 
 - Open the same show using two different accounts. Change a call field, response, and unit post in one. The other account should see the confirmed change highlighted with the editor's initials after synchronization. Hover the marker for the full username and time.
 - Opening a show should not flash old edits. Your own edits should not receive another-dispatcher labels. Repeated polls should not restart the highlight, which clears after about ten seconds.
-- Type in a field or search a dropdown while the other dispatcher edits it. Your active entry should stay intact. Saving a conflicting patient field must still use the existing conflict review.
+- Type in a shared text field while the other dispatcher types elsewhere in the same field. Both edits should appear on both screens without refresh or routine conflict review. Keep a searchable dropdown open while another user changes that choice; its local search query must remain intact.
 - Save CC / Notes in one account and leave its cursor in the field. Wait for the other account to receive it, then edit the same notes there. The first account should receive the new text and a shared-edit marker without blurring or refreshing.
-- Keep typing in CC / Notes while the other account saves a different value. The local text must remain available through Review changes, including after refreshing. Test both Use synced record and Keep my edit, then refresh both accounts to confirm the chosen value remains.
+- Keep typing in CC / Notes while the other account inserts text. Both sets of characters must remain after refreshing. Repeat for Location and EMS text. Test concurrent age, sex, reporter, and nature changes; the result must be one valid value, with no combined ages or labels.
 - Open an existing workspace with a rejected local CC / Notes draft. Once the latest show is downloaded, that draft should appear in Review changes instead of silently covering the shared value. Both versions must remain available until reviewed.
+- After the service worker has cached the board, disconnect one browser, enter text, and reload it while offline. Edit another part of the same note in the online account, reconnect the first, and confirm both edits merge and remain after another refresh.
+- Test Japanese or another composition input while another account inserts text. The active composition should stay intact and both changes should merge when it finishes. Test local text undo without undoing the other account's work.
+- A viewer should receive live changes with inputs disabled. Signing out, closing the other tab, disabling its account, or resetting its password should remove its editing indicators.
 
 ## Responsive layout review
 

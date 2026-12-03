@@ -12,13 +12,15 @@
     <script src="./appearance.js?v=28"></script>
     <link rel="stylesheet" href="./board.css?v=33">
     <script src="./board.js?v=34" defer></script>
-    <link rel="stylesheet" href="./workspace.css?v=21">
+    <link rel="stylesheet" href="./workspace.css?v=22">
     <script src="./vendor/yjs.js?v=1" defer></script>
     <script src="./note-crdt.js?v=1" defer></script>
-    <script src="./dispatch-core.js?v=7" defer></script>
+    <script src="./shared-fields.js?v=1" defer></script>
+    <script src="./dispatch-core.js?v=8" defer></script>
     <script src="./offline-store.js?v=1" defer></script>
-    <script src="./sync-engine.js?v=2" defer></script>
-    <script src="./workspace.js?v=22" defer></script>
+    <script src="./sync-engine.js?v=3" defer></script>
+    <script src="./live-board.js?v=1" defer></script>
+    <script src="./workspace.js?v=23" defer></script>
 </head>
 <body class="is-show-menu">
     <header class="masthead">
@@ -41,7 +43,7 @@
     </header>
     <main class="wrap">
         <section class="action-bar board-setup-strip" aria-labelledby="board-setup-title">
-            <div class="board-setup-heading"><h2 id="board-setup-title">Board setup</h2><span id="save-indicator" role="status" hidden></span><button type="button" id="edit-posts-toggle" class="setup-edit-button" aria-pressed="false" aria-controls="field-locations">Edit posts</button></div>
+            <div class="board-setup-heading"><h2 id="board-setup-title">Add teams or posts</h2><span id="save-indicator" role="status" hidden></span><button type="button" id="edit-posts-toggle" class="setup-edit-button" aria-pressed="false" aria-controls="field-locations">Edit posts</button></div>
             <div class="board-add-controls">
                 <form class="controls" id="team-form">
                     <div class="input-field">

@@ -207,11 +207,11 @@ export class Store {
             const fingerprint = tokenHash(JSON.stringify({ eventId: id, operation: input.operation }));
             const existing = this.get('SELECT * FROM receipts WHERE user_id = ? AND request_id = ?', userId, input.requestId);
             if (existing) { check(existing.fingerprint === fingerprint, 409, 'Request ID was already used for a different action.'); return this.snapshot(id, userId); }
-            if (input.revision !== event.revision && input.operation.type !== 'notes.update') throw problem(409, 'Event changed on another screen.', this.snapshot(id, userId));
+            if (input.revision !== event.revision && !['notes.update','call.collaborate'].includes(input.operation.type)) throw problem(409, 'Event changed on another screen.', this.snapshot(id, userId));
             let result;
             const receivedAt = Math.max(Date.now(), event.updatedAt + 1);
             const occurredAt = Number.isSafeInteger(input.occurredAt) && input.occurredAt > 0 && input.occurredAt <= Date.now() + 300000 ? input.occurredAt : null;
-            try { result = C.applyOperation(event, input.operation, { now: occurredAt || receivedAt, actor: actor.username, role: actor.role, newId: randomUUID() }); result.event.updatedAt = receivedAt; }
+            try { result = C.applyOperation(event, input.operation, { now: occurredAt || receivedAt, actor: actor.username, role: actor.role, newId: randomUUID(),operationId:input.requestId }); result.event.updatedAt = receivedAt; }
             catch (error) { throw problem(400, error.message); }
             this.run('UPDATE events SET data = ? WHERE id = ?', JSON.stringify(result.event), id);
             this.run('INSERT INTO event_audit(event_id,data) VALUES(?,?)', id, JSON.stringify({ ...result.audit, at: receivedAt, ...(occurredAt ? { occurredAt } : {}), requestId: input.requestId }));
