@@ -11,7 +11,7 @@
 
 [Training demo](https://charlotteshixiaoyi.github.io/easy-rmcad/) · [Run locally](#run-locally) · [Access and API](ACCESS.md) · [Testing](TESTING.md)
 
-![Easy RMCAD dispatch board](https://github.com/user-attachments/assets/219f2b45-f1af-488e-be23-05b57bf07553)
+![Easy RMCAD dispatch board](<img width="1512" height="938" alt="Screenshot 2026-12-02 at 9 59 29 PM" src="https://github.com/user-attachments/assets/d28fee37-b497-4b9f-b427-50f364410d19" />)
 
 ## Highlights
 
