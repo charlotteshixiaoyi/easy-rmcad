@@ -1,3 +1,4 @@
+
 # Easy RMCAD
 
 [![Node.js 24+](https://img.shields.io/badge/Node.js-24%2B-339933?style=flat-square&logo=nodedotjs&logoColor=white)](#run-locally)
