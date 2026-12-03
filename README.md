@@ -1,15 +1,31 @@
 # Easy RMCAD
 
-Easy RMCAD is a computer-aided dispatch (CAD) workspace for event medical teams. Its functions include call logging, unit assignments, response tracking, venue maps<sup>*</sup>, clinic care, resource tasks, activity history, and event and CSV exports. The goal is to help medical dispatchers coordinate field responses and maintain a clear call record.
+[![Node.js 24+](https://img.shields.io/badge/Node.js-24%2B-339933?style=flat-square&logo=nodedotjs&logoColor=white)](#run-locally)
+[![Yjs CRDTs](https://img.shields.io/badge/Yjs-CRDTs-8B5CF6?style=flat-square)](#highlights)
+[![SQLite storage](https://img.shields.io/badge/Storage-SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white)](#deploy)
+[![One-tap UI](https://img.shields.io/badge/UI-one--tap-0F766E?style=flat-square)](#highlights)
+[![Offline with IndexedDB](https://img.shields.io/badge/Offline-IndexedDB-7C3AED?style=flat-square)](#backups-and-offline-data)
+[![Three access roles](https://img.shields.io/badge/Access-3_roles-475569?style=flat-square)](#highlights)
 
-The package currently includes the frontend, backend, offline storage, sync, conflict handling, manager controls, and automated tests. 
+**Easy RMCAD** is an offline-first computer-aided dispatch (CAD) system designed for event medical operations. It makes it easy to manage calls, track units, document incidents, and collaborate in real time, all from a shared workspace that keeps working even without an internet connection.
 
-<sup>*</sup>Venue map is only available for Bill Graham Civic Auditorium at this moment.
-<img width="1440" height="900" alt="721757322-cdb06268-9d30-49c6-9985-2310709d05b5" src="https://github.com/user-attachments/assets/219f2b45-f1af-488e-be23-05b57bf07553" />
+[Training demo](https://charlotteshixiaoyi.github.io/easy-rmcad/) · [Run locally](#run-locally) · [Access and API](ACCESS.md) · [Testing](TESTING.md)
 
-## Quick start
+![Easy RMCAD dispatch board](https://github.com/user-attachments/assets/219f2b45-f1af-488e-be23-05b57bf07553)
 
-Install Node.js 24 or newer, then run from this folder:
+## Highlights
+
+- **Quick and intuitive dispatching.** Update unit location/status and call details directly from the dispatch board. Supports inline editing, searchable dropdowns, resizable columns, and light and dark themes, allowing dispatchers to customize their workspace.
+- **Real-time collaboration.** Yjs CRDTs allow multiple dispatchers to edit the same call without overwriting each other's text changes. Live cursors, editor indicators, and Server-Sent Events (SSE) keep connected users in sync.
+- **Offline functionality.** IndexedDB stores changes locally, even across browser reloads. Pending changes automatically synchronize upon reconnection, with duplicate-safe retries and conflict review.
+- **Unit tracking and venue mapping.** Monitor unit locations, availability, and assignments. *Interactive venue mapping with floor selection and rotation currently supports Bill Graham Civic Auditorium.*
+- **Role-based access.** Server-enforced Manager, Dispatcher, and Viewer permissions, with password resets, session revocation, and access history.
+- **Incident documentation.** Track unit assignments, clinic encounters, meal breaks, resource requests, 911 activations, and EMS transports. Includes activity history, printable call records, JSON event exports, and CSV call exports.
+
+
+## Run locally
+
+Install **Node.js 24 or newer**. From a fresh project folder:
 
 ```sh
 npm ci
@@ -17,38 +33,42 @@ npm run setup:manager -- manager
 npm start
 ```
 
-Open [http://127.0.0.1:8080](http://127.0.0.1:8080). Setup prints a temporary password once. Sign in and choose a new password, create an event, add accounts through **Event tools → Manage users**, and grant access through **Manage event access**. Setup creates only the first manager and will not overwrite an existing deployment.
+Open [http://127.0.0.1:8080](http://127.0.0.1:8080). Setup prints a temporary password; the first sign-in asks you to choose a new one. Create a show, add accounts through **Manage users**, and add units or posts through **Event tools → Add teams or posts**.
 
-`npm run dev` starts a separate static training preview. Use `npm start` for shared records, accounts, and synchronization.
+On an existing installation, skip `setup:manager` and keep using the same `DB_PATH`. The default database is `.data/dispatch.sqlite`.
 
-## Accounts, offline storage, and sync
+### Try shared editing
 
-Roles are manager, dispatcher, and viewer. Managers have the following powers: create and disable accounts, assign roles and event access, reset passwords, and review access history. The server enforces permissions.
+1. Sign in with one account in a normal browser window and a second account in a private window.
+2. Open the same show and call in both windows, keeping both visible.
+3. Type in different parts of CC / Notes. Both screens should show the merged text and the other editor's cursor. Try changing a dropdown or unit response status too.
 
-- **Save locally first:** IndexedDB transactions save event state, pending actions, and drafts before upload. Reload restores them.
-- **Sync later:** A background loop and reconnect events retry uploads while the app is open. Each request keeps its ID and exact body until its result is known. Reopening resumes the saved queue.
-- **Handle concurrent edits:** Separate fields and units can merge. Shared shift notes merge through Yjs. Conflicting patient fields and response actions remain available for explicit review.
-- **Keep other work moving:** Tabs safely share the IndexedDB queue. A conflict blocks dependent actions on that record while other calls and units continue syncing.
-- **Preserve identity and timing:** Offline calls use client UUIDs; the server assigns final call numbers. Response timestamps keep the recorded device time, and the audit records server receipt time.
+## Training and builds
 
-Offline use requires the app and events to be downloaded beforehand. A new device needs an initial online sign-in and download. An expired login leaves local work editable but requires sign-in before upload. Explicit sign-out locks the local workspace until the same account signs in again. Server rejections do not silently discard local edits.
+Use `npm start` for shared records, accounts, and live editing. The [online demo](https://charlotteshixiaoyi.github.io/easy-rmcad/) and the following commands provide training previews:
 
-## Hosting
+```sh
+npm run dev
+npm run build
+npm run build:standalone
+```
 
-Run one Node server serving the frontend and `/api/` at one HTTPS address, with a persistent writable disk for SQLite. Static hosting alone cannot run the backend. This version does not support multiple application servers or ephemeral containers.
+`dev` serves the training frontend locally. `build` writes static assets to `dist/`; `build:standalone` generates the self-contained `dispatch-preview.html`. Both build commands require Python 3. GitHub Pages hosts the static training frontend.
 
-Copy `.env.example` to `.env` and set:
+## Deploy
+
+Run a **single Node server** behind HTTPS, with a persistent writable disk for SQLite. Serve the frontend and `/api/` from the same origin. Create a `.env` file with your deployment settings:
 
 ```text
-APP_ORIGIN=https://your-dispatch-address.example
+APP_ORIGIN=https://dispatch.example.org
 HOST=127.0.0.1
 PORT=8080
 DB_PATH=/absolute/persistent/path/dispatch.sqlite
 ```
 
-Keep `DB_PATH` outside the release folder and unchanged across deployments. Terminate HTTPS at the host's reverse proxy and route the whole app to port 8080. `APP_ORIGIN` must match the external address; it enables Secure cookies and origin checks. No credentials or database files are bundled.
+Keep `DB_PATH` outside the release folder. Route the app through your HTTPS reverse proxy and allow `/api/events/:id/live` to stream without buffering. The server supplies heartbeats and `X-Accel-Buffering: no`. Static hosting and ephemeral containers cannot retain the shared backend's database.
 
-An optional Dockerfile and Compose configuration are included. Set `APP_ORIGIN` in `.env`, then run:
+Optional Docker deployment:
 
 ```sh
 docker compose build
@@ -56,45 +76,40 @@ docker compose run --rm dispatch npm run setup:manager -- manager
 docker compose up -d
 ```
 
-The named volume retains the database. The host's reverse proxy can reach the app at `127.0.0.1:8080`. The Docker recipe was not tested in the authoring workspace; HTTP tests cover the Node server.
+Set `APP_ORIGIN` in `.env` first. Compose keeps the database in a named volume and exposes the app to the host at `127.0.0.1:8080`. Validate the Docker deployment on your chosen host; the automated server checks run against Node directly.
 
-## Backups and data
+For updates, copy frontend and server files together, restart Node, and reload connected browsers. Existing records need no manual database conversion. Older unsent drafts are retained; conflicting older edits and text merges over a field's length limit remain available for review.
+
+## Backups and offline data
+
+Create a consistent server backup, including accounts and events:
 
 ```sh
 npm run backup:database -- /absolute/backup/path/dispatch-backup.sqlite
 ```
 
-This uses SQLite's backup API for a consistent snapshot while the database is open and refuses to overwrite existing backups. Keep regular backups on the host. To restore, stop the server, retain a copy of the old database and its WAL files, replace the database with the backup, and restart with the same `DB_PATH`.
+The command uses SQLite's backup API and refuses to overwrite an existing backup. To restore, stop the server, move aside the existing database and any `-wal`/`-shm` files, place the backup at `DB_PATH`, then restart.
 
-Dispatchers can download an event backup offline. It includes the visible event, confirmed server copy, pending actions, and unfinished drafts. Save one before clearing browser storage or changing devices with uploads pending. JSON event backup restoration in the current UI is limited to training mode; it does not insert records into a shared deployment.
+An event download can also preserve the visible record, confirmed server copy, pending actions, and unfinished drafts while offline. JSON event restoration in the UI is limited to training mode; it does not import records into the shared server.
 
-Browser storage contains clinical fields and is not encrypted by this app. Account separation and sign-out locks control access through the UI. Disconnected devices cannot receive account revocations until they reconnect.
+Offline use needs an earlier online sign-in and download. Browser storage includes clinical fields and is not encrypted by this app; clearing it removes unuploaded work. Expired sessions require sign-in before uploading, and disconnected devices receive account revocations after reconnecting.
 
-## Verify before release
+## Verify changes
 
 ```sh
 npm test
-npm run build
-npm run build:standalone
 ```
 
-Tests use synthetic data and cover dispatch workflows, manager permissions, offline reloads, drafts, reconnects, expired logins, duplicate retries, separate and conflicting edits, Yjs merging, multiple tabs, server restarts, and database backups.
+Tests use synthetic records and cover dispatch rules, account permissions, concurrent editing, cursor positions, offline recovery, duplicate retries, session expiry, database persistence, and backups. Two-account Chromium checks also covered simultaneous typing, cached-page offline reloads, reconnects, and composition input. See [TESTING.md](TESTING.md) for focused commands and device review steps.
 
-Browser preview was unavailable during authoring. Check desktop and phone layouts, then test on the chosen HTTPS host:
+## Project layout
 
-1. Sign in, create a test event and call, disconnect, edit the call, reload, and reconnect. Confirm the edit uploads once.
-2. Repeat with two accounts and review a conflicting location change.
-3. After the service worker installs successfully, verify offline page loading.
+| Files | Purpose |
+| --- | --- |
+| `workspace.js`, `workspace.css`, `board.js`, `board.css` | Call entry, dispatch controls, unit board, and venue views |
+| `shared-fields.js`, `live-board.js`, `note-crdt.js` | Collaborative fields, editor presence, and shift notes |
+| `offline-store.js`, `sync-engine.js` | Durable browser storage, uploads, retries, and reconciliation |
+| `dispatch-core.js` | Rules and validation shared by browser and server |
+| `server/` | API, live streams, sessions, permissions, SQLite, and audit |
+| `tests/`, `TESTING.md`, `ACCESS.md` | Verification, account behavior, and API reference |
 
-## Key files
-
-- `workspace.js`: Dispatch UI, manager forms, and local save status.
-- `offline-store.js`: IndexedDB transactions and account storage.
-- `sync-engine.js`: Durable queue, retries, rebasing, and conflict review.
-- `note-crdt.js`, `vendor/yjs.js`: Shared shift-note editing and merging.
-- `dispatch-core.js`: Browser and server validation.
-- `server/`: API, sessions, permissions, database, and audit.
-- `ACCESS.md`: Account behavior and API reference.
-- `TESTING.md`, `tests/`: Test coverage and manual review instructions.
-
-[Access and API](ACCESS.md) · [Testing](TESTING.md) · [Training demo](https://charlotteshixiaoyi.github.io/easy-rmcad/)
