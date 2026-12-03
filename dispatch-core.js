@@ -227,6 +227,15 @@
             for (const t of event.board.teams) if (!nextBoard.teams.some(x => x.id === t.id)) changes.push(`Removed unit ${t.name}`);
             if (event.board.notes !== nextBoard.notes) changes.push('Updated shift notes');
             if (!changes.length && JSON.stringify(nextBoard) !== JSON.stringify(event.board)) changes.push('Updated board settings or posts');
+            const boardFields = [];
+            for (const collection of ['teams','locations']) for (const id of new Set([...event.board[collection],...nextBoard[collection]].map(item=>item.id))) {
+                const before = event.board[collection].find(item=>item.id===id), after = nextBoard[collection].find(item=>item.id===id);
+                if (!before || !after) { boardFields.push({path:[collection,id],before:before || null,after:after || null}); continue; }
+                for (const key of collection === 'teams' ? ['name','status','zone','location','mealBreak'] : ['name']) {
+                    if (JSON.stringify(before[key] ?? null) !== JSON.stringify(after[key] ?? null)) boardFields.push({path:[collection,id,key],before:before[key] ?? null,after:after[key] ?? null});
+                }
+            }
+            details = { boardFields };
             event.board = nextBoard; message = changes.join('; ') || 'Saved board';
         } else if (operation.type === 'call.create') {
             if (event.calls.length >= 3000) fail('This event has reached its call limit.');

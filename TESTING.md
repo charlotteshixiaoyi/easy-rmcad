@@ -19,25 +19,34 @@ Run `npm run dev` and open http://localhost:8080.
 
 - Check that entry opens the Shows menu with show name, venue, date, and Dispatch. Filter by preset and custom venues, open a show, and return using Shows. Check top navigation and Log out in shared mode. Create shows using each preset venue and a custom venue.
 - Check the Calls toolbar, Level, and all call columns at your normal laptop width and in fullscreen.
+- Check that the compact header shows the current show, venue, clock, save state, and navigation. Open Event tools to change show or year, create an event, and use Board setup. Check both themes and fullscreen.
 - Edit the event venue from Bill Graham to another venue. The map tab should disappear and fullscreen should keep the board. Restore Bill Graham and confirm the map is available.
 - Create a call, assign a unit, and advance it through arrival at Main Medical. The marker should move to Main Medical. Clear unit should leave blue In clinic care while making the unit available.
-- Activate 911 with no EMS details entered. It should stay in place. Enter details through More when needed.
+- Activate 911 with no EMS details entered. It should stay in place. Click 911 to show or hide Transport destination, EMS agency, and Responding apparatus/unit directly under the call.
 - Add a supporting resource task, change the unit's map location, and check Resources options. Complete the task and check remaining workload colors and Level.
 - Check search, open and closed filters, clinic visibility, history, print, and event backups.
 - In shared mode, check Manage users, creating each role, disabling and re-enabling an account, and resetting a password. Confirm every dispatcher can dispatch every show and every viewer can view every show. Create another show while those accounts have the menu open and check that it appears automatically. Confirm that dispatchers and viewers cannot see manager controls. Check the user dialog at phone widths as well as desktop widths.
 
-The functional checks use an in-memory DOM. They do not verify browser layout. A live browser preview was unavailable in the editing environment for this package.
+The functional checks use an in-memory DOM. Browser layout needs the review below in addition to those checks.
+
+## Shared edit indicators
+
+`npm run test:collaboration` checks remote author attribution, initial-load suppression, highlight expiry, unit updates, unchanged local input nodes, and preserved drafts, searches, and conflict handling.
+
+- Open the same show using two different accounts. Change a call field, response, and unit post in one. The other account should see the confirmed change highlighted with the editor's initials after synchronization. Hover the marker for the full username and time.
+- Opening a show should not flash old edits. Your own edits should not receive another-dispatcher labels. Repeated polls should not restart the highlight, which clears after about ten seconds.
+- Type in a field or search a dropdown while the other dispatcher edits it. Your active entry should stay intact. Saving a conflicting patient field must still use the existing conflict review.
 
 ## Responsive layout review
 
 Call rows become labeled cards at viewport widths up to 1000 CSS pixels, with
-larger controls in that layout. Above 1000 CSS pixels, the original desktop
-styles remain unchanged, including the original table widths and overflow rules.
+larger controls in that layout. Above 1000 CSS pixels, the call table keeps its
+existing default widths and overflow rules. The compact header is shared by both layouts.
 
 - Check widths of 320, 375, 430, 540, 768, 820, 1000, 1024, 1180, and 1440 CSS pixels.
 - Check a phone in portrait and landscape, a foldable folded and unfolded, and an iPad in both orientations and split screen. Resize without reloading while a call has unsaved text.
 - On cards, check every field label, notes, response actions, More, Resources, custom resource input, and empty/closed call views. Hidden rows and panels should stay hidden.
-- Above 1000 CSS pixels, compare the header, calls table, controls, map, fullscreen view, and print layout against the original desktop version. Check both mouse and touch input modes.
+- Above 1000 CSS pixels, check the compact header, calls table, controls, map, fullscreen view, and print layout. Check both mouse and touch input modes.
 - Check venue controls, the unit picker, map labels, the unit list, and the selected-unit inspector. Repeat in fullscreen and confirm the Exit control remains reachable by scrolling.
 - Open event editing and response dialogs with the on-screen keyboard visible. Check scrolling, close buttons, text size, and the phone's safe areas.
 - Use VoiceOver or another screen reader to check the table, column headers, labeled inputs, and call actions. Check print preview separately.

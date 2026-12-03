@@ -24,6 +24,9 @@
     let toastTimer, polling = false, trainingSaveFailed = false;
     let screen = 'shows', workspaceReady = false, showListPaint = '';
     const callHistory = new Map();
+    const sharedMarks = new Map(), paintedSharedMarks = new Map();
+    const sharedHighlightDuration = 10000;
+    let sharedBaseline = null, sharedNotice = null, sharedMarkerSequence = 0;
     let queue = [], lastBoardPaint = null;
     const offlineStore = window.dispatchOfflineStore || new window.DispatchStorage.IndexedStore();
     const engines = new Map();
@@ -56,6 +59,7 @@
             onChange: view => {
                 if (activeEngine !== instance || accountKey(user) !== owner || mode !== 'shared' || (dialog.open && dialog.dataset.view === 'login')) return;
                 const switched = rowEventId !== view.event.id;
+                receiveSharedEdits(instance.state.confirmed, instance.state.audit || [], switched || screen !== 'dispatch');
                 current = view.event; audit = view.audit; queue = view.queue; syncView = view;
                 applyCurrent();
                 if (switched) for (const [key, draft] of Object.entries(view.drafts)) {
@@ -101,6 +105,23 @@
     const headerNav = document.createElement('nav'); headerNav.className = 'workspace-navigation'; headerNav.setAttribute('aria-label', 'Workspace'); headerNav.hidden = true;
     headerNav.innerHTML = '<button id="shows-home" type="button" class="secondary-btn" data-event-tool="shows">Shows</button><button id="top-manage-users" type="button" class="secondary-btn" data-event-tool="users" hidden>Manage users</button><button id="signout-action" type="button" class="secondary-btn" data-event-tool="logout" hidden>Log out</button>';
     document.querySelector('.header-status').append(headerNav);
+    const headerStatus = document.querySelector('.header-status'), eventMenu = $('event-menu'), eventPanel = eventMenu.querySelector('div');
+    eventPanel.classList.add('event-menu-panel');
+    const eventSwitch = document.createElement('div'); eventSwitch.className = 'event-menu-switch';
+    eventSwitch.append(strip.querySelector('.event-picker'), strip.querySelector('.year-filter'));
+    eventPanel.prepend(eventSwitch, $('new-event'));
+    const boardSetup = document.querySelector('.board-setup-strip');
+    const boardSetupMenu = document.createElement('details'); boardSetupMenu.className = 'event-menu-board-setup';
+    boardSetupMenu.innerHTML = '<summary>Board setup</summary>'; boardSetupMenu.append(boardSetup);
+    eventPanel.insertBefore(boardSetupMenu, $('event-edit-action'));
+    const headerDisplay = document.createElement('div'); headerDisplay.className = 'event-menu-display'; headerDisplay.innerHTML = '<span>Display</span>';
+    headerDisplay.append(document.querySelector('.masthead .appearance-picker')); eventPanel.append(headerDisplay);
+    headerStatus.insertBefore($('connection-state'), headerStatus.firstChild);
+    headerStatus.insertBefore(eventMenu, headerNav);
+    const headerMeta = document.createElement('span'); headerMeta.id = 'header-event-meta'; headerMeta.className = 'header-event-meta';
+    const sharedStatus = document.createElement('span'); sharedStatus.id = 'shared-change-status'; sharedStatus.className = 'shared-change-status'; sharedStatus.hidden = true;
+    sharedStatus.setAttribute('role', 'status'); sharedStatus.setAttribute('aria-live', 'polite'); sharedStatus.setAttribute('aria-atomic', 'true');
+    document.querySelector('.brand h1').parentElement.append(headerMeta, sharedStatus);
     const workspaceHeader = document.querySelector('.masthead');
     function measureWorkspaceHeader() {
         document.documentElement.style.setProperty('--workspace-header-height', Math.ceil(workspaceHeader.getBoundingClientRect().height) + 'px');
@@ -108,6 +129,9 @@
     measureWorkspaceHeader();
     if (window.ResizeObserver) new window.ResizeObserver(measureWorkspaceHeader).observe(workspaceHeader);
     window.addEventListener('resize', measureWorkspaceHeader);
+    eventMenu.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && eventMenu.open) { event.preventDefault(); event.stopPropagation(); eventMenu.open = false; eventMenu.querySelector('summary').focus(); }
+    });
     const banner = document.createElement('div'); banner.className = 'workspace-banner'; banner.id = 'workspace-banner'; banner.setAttribute('role', 'status'); strip.after(banner);
     const dock = document.createElement('section'); dock.id = 'call-dock'; dock.className = 'call-console'; dock.setAttribute('aria-label', 'Call logging');
     dock.innerHTML = `<div class="call-console-toolbar">
@@ -252,7 +276,8 @@
         $('event-select').disabled = value;
         $('new-show').disabled = value || user?.role !== 'supervisor' || mode === 'loading';
         for (const button of $('show-list').querySelectorAll('[data-open-show]')) button.disabled = value;
-        $('connection-state').textContent = mode === 'shared' ? syncLabel() : value ? 'Saving…' : trainingSaveFailed ? 'Not saved' : '';
+        updateConnectionStatus();
+        boardSetup.inert = readonly() || value;
         for (const id of ['save-indicator', 'dispatch-mode-save']) {
             const indicator = $(id); if (!indicator) continue;
             const failed = localSaveFailed || trainingSaveFailed;
@@ -260,6 +285,27 @@
             indicator.dataset.error = String(failed); indicator.hidden = !failed;
         }
         for (const fieldset of dialog.querySelectorAll('fieldset')) fieldset.disabled = value || (fieldset.id === 'resource-checks' && (readonly() || !C.active(current?.calls.find(c => c.id === selectedCallId) || { stage: 'closed' })));
+    }
+    function updateConnectionStatus() {
+        const badge = $('connection-state'), pending = queue.filter(entry => entry.status !== 'conflict').length;
+        const conflicts = queue.filter(entry => entry.status === 'conflict').length;
+        let text, state;
+        if (localSaveFailed || trainingSaveFailed) { text = 'Not saved'; state = 'error'; }
+        else if (mode === 'training') { text = 'Training'; state = 'training'; }
+        else if (mode === 'loading') { text = 'Connecting…'; state = 'loading'; }
+        else if (!user) { text = 'Sign in'; state = 'auth'; }
+        else if (syncView?.accessDenied) { text = 'Access changed'; state = 'error'; }
+        else if (syncView?.authRequired) { text = 'Sign in to sync'; state = 'auth'; }
+        else if (syncView?.status === 'offline') { text = pending ? `Offline · ${pending} pending` : 'Offline'; state = 'offline'; }
+        else if (conflicts) { text = `Review ${conflicts} ${conflicts === 1 ? 'change' : 'changes'}`; state = 'review'; }
+        else if (localWrites) { text = 'Saving…'; state = 'syncing'; }
+        else if (pending) { text = `Syncing ${pending}`; state = 'syncing'; }
+        else if (syncView?.status === 'local' || Object.keys(syncView?.drafts || {}).length) { text = 'Saved locally'; state = 'local'; }
+        else { text = syncView ? 'Synced' : 'Connected'; state = 'synced'; }
+        if (badge.textContent !== text) badge.textContent = text;
+        badge.dataset.state = state;
+        badge.title = mode === 'training' ? 'Training mode. Changes are saved in this browser.' : `${syncLabel()}${user ? ` · ${user.username} (${roleLabel(user.role)})` : ''}`;
+        badge.setAttribute('aria-label', `${text}. ${badge.title}`);
     }
     async function api(path, options = {}) {
         const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), 10000);
@@ -323,28 +369,36 @@
         $('change-password-action').hidden = mode !== 'shared' || !user;
         $('signout-action').hidden = mode !== 'shared';
         $('training-example-action').hidden = mode !== 'training'; $('training-import-action').hidden = mode !== 'training';
-        banner.innerHTML = mode === 'training' ? '<strong>Training</strong>' : mode === 'shared' ? `<strong>${esc(user ? roleLabel(user.role) : 'Sign in')}</strong>${current?.status === 'closed' ? '<span>Event closed</span>' : ''}` : '';
-        banner.hidden = !banner.textContent;
+        let bannerHTML = mode === 'training' ? '<strong>Training</strong>' : mode === 'shared' ? `<strong>${esc(user ? roleLabel(user.role) : 'Sign in')}</strong>${current?.status === 'closed' ? '<span>Event closed</span>' : ''}` : '';
+        if (current?.status === 'closed' && mode === 'training') bannerHTML += '<span>Event closed</span>';
+        banner.hidden = current?.status !== 'closed';
         if (mode === 'shared' && syncView) {
             const conflicts = queue.filter(entry => entry.status === 'conflict').length;
-            if (syncView.status === 'offline') banner.innerHTML += '<span>Offline. Keep working. Changes will sync when connected.</span><button type="button" id="retry-save" class="secondary-btn">Retry sync</button>';
-            if (syncView.authRequired) banner.innerHTML += '<span>Your changes are saved on this device.</span><button type="button" data-event-tool="signin" class="secondary-btn">Sign in to sync</button>';
-            if (conflicts) banner.innerHTML += `<button type="button" data-event-tool="conflicts" class="secondary-btn">Review ${conflicts} conflicting ${conflicts === 1 ? 'change' : 'changes'}</button>`;
-            banner.hidden = false;
+            if (syncView.status === 'offline') bannerHTML += '<span>Offline. Keep working. Changes will sync when connected.</span><button type="button" id="retry-save" class="secondary-btn">Retry sync</button>';
+            if (syncView.authRequired) bannerHTML += '<span>Your changes are saved on this device.</span><button type="button" data-event-tool="signin" class="secondary-btn">Sign in to sync</button>';
+            if (conflicts) bannerHTML += `<button type="button" data-event-tool="conflicts" class="secondary-btn">Review ${conflicts} conflicting ${conflicts === 1 ? 'change' : 'changes'}</button>`;
+            banner.hidden = !(current?.status === 'closed' || syncView.status === 'offline' || syncView.authRequired || syncView.accessDenied || conflicts || localSaveFailed);
         }
+        // Keep action buttons in place while a field blurs or another poll arrives.
+        if (banner.innerHTML !== bannerHTML) banner.innerHTML = bannerHTML;
         renderShowMenu(); renderNavigation();
         setBusy(busy);
     }
     function renderNavigation() {
         const ready = workspaceReady && !!user && !user.mustChangePassword;
         const menu = screen === 'shows';
-        showMenu.hidden = !ready || !menu; shell.hidden = !ready || menu; strip.hidden = !ready || menu;
+        showMenu.hidden = !ready || !menu; shell.hidden = !ready || menu; strip.hidden = true;
+        eventMenu.hidden = !ready; boardSetupMenu.hidden = !ready || menu;
         headerNav.hidden = !ready;
         $('shows-home').setAttribute('aria-current', menu ? 'page' : 'false');
         $('top-manage-users').hidden = !ready || mode !== 'shared' || user?.role !== 'supervisor';
         $('signout-action').hidden = !ready || mode !== 'shared';
         document.body.classList.toggle('is-show-menu', menu || !ready);
-        document.querySelector('.brand h1').textContent = menu || !ready ? 'Shows' : 'Dispatch board';
+        const heading = document.querySelector('.brand h1');
+        heading.textContent = menu || !ready ? 'Shows' : current?.name || 'Dispatch board';
+        heading.title = current && !menu ? `${current.name} · ${current.date} · ${current.venueName || 'Venue not set'}` : 'Shows';
+        headerMeta.textContent = current && !menu ? current.venueName || current.date : 'Event EMS';
+        paintSharedEdits();
         if (menu || !ready) banner.hidden = true;
     }
     function renderShowMenu() {
@@ -381,6 +435,128 @@
     const valueAt = (call, path) => { const keys = path.split('.'); return keys.length === 2 ? call[keys[0]]?.[keys[1]] ?? '' : call[path]; };
     const rowCall = id => current?.calls.find(c => c.id === id);
     const fieldKey = (id, path) => id + ':' + path;
+    const sharedFieldNames = { record: 'call', reporter: 'reporting party', location: 'location', unit: 'unit assignment', response: 'response status', 'patient.age': 'age', 'patient.sex': 'sex', 'patient.chiefComplaint': 'CC / Notes', nature: 'nature of call', resolution: 'resolution', ems: '911 activation', 'ems.destination': 'transport destination', 'ems.agency': 'EMS agency', 'ems.unitIdentifier': 'responding apparatus/unit', resources: 'supporting resources' };
+    const sharedEffects = { 'call.assign': ['unit','response'], 'call.reassign': ['unit','response'], 'call.release': ['unit','response'], 'call.progress': ['unit','response'], 'call.correctStage': ['unit','response'], 'call.ems': ['ems'], 'call.resource.add': ['unit','resources'], 'call.resource.complete': ['unit','resources'], 'call.resources': ['resources'], 'call.close': ['unit','response','resources','resolution'], 'call.cancel': ['unit','response','resources','resolution'], 'call.reopen': ['response','resolution'] };
+    const sharedColor = actor => [...String(actor)].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) >>> 0, 0) % 4;
+    const sameUser = actor => String(actor).toLocaleLowerCase('en-US') === String(user?.username || '').toLocaleLowerCase('en-US');
+    function sharedValue(call, path) {
+        if (!call) return null;
+        if (path === 'record') return call;
+        if (path === 'unit') return [call.assignments, (call.resourceTasks || []).map(task => [task.id,task.teamId,task.name,task.completedAt])];
+        if (path === 'response') return [call.stage,call.assignments.map(assignment => [assignment.teamId,assignment.stage,assignment.releasedAt,assignment.destination])];
+        if (path === 'resources') return [call.resources,call.resourceTasks];
+        if (path === 'ems') return call.timestamps.emsRequested;
+        return valueAt(call,path) ?? '';
+    }
+    function receiveSharedEdits(confirmed, entries, seed = false) {
+        if (!confirmed) return;
+        if (seed || !sharedBaseline || sharedBaseline.id !== confirmed.id) {
+            sharedBaseline = C.clone(confirmed); sharedMarks.clear(); sharedNotice = null; return;
+        }
+        if (confirmed.revision <= sharedBaseline.revision) return;
+        const before = sharedBaseline, fresh = entries.filter(entry => !entry.pending && entry.revision > before.revision && entry.revision <= confirmed.revision).sort((a,b) => a.revision-b.revision);
+        const stamps = new Map();
+        for (const entry of fresh) {
+            if (!entry.callId) {
+                for (const change of entry.details?.boardFields || []) if (change.path[0] === 'teams') {
+                    const teamId = change.path[1], path = change.path[2] || 'record';
+                    stamps.set(`board:${teamId}:${path}`,{ teamId,path,actor:entry.actor,at:entry.at,revision:entry.revision,type:entry.type,until:Date.now()+sharedHighlightDuration });
+                }
+                continue;
+            }
+            const paths = new Set(['record', ...(sharedEffects[entry.type] || [])]);
+            if (entry.type === 'call.patch') for (const change of entry.details?.changes || []) if (sharedFieldNames[change.field]) paths.add(change.field);
+            if (entry.type === 'call.edit') for (const path of ['reporter','location','nature','patient.age','patient.sex','patient.chiefComplaint']) {
+                if (JSON.stringify(valueAt(entry.details?.before || {},path)) !== JSON.stringify(valueAt(entry.details?.after || {},path))) paths.add(path);
+            }
+            for (const path of paths) stamps.set(fieldKey(entry.callId,path), { callId: entry.callId, path, actor: entry.actor, at: entry.at, revision: entry.revision, type: entry.type, until: Date.now()+sharedHighlightDuration });
+            if (paths.has('unit')) {
+                const related = [before.calls.find(call=>call.id===entry.callId),confirmed.calls.find(call=>call.id===entry.callId)].filter(Boolean);
+                const teamIds = new Set(related.flatMap(call=>[...call.assignments,...(call.resourceTasks || [])].map(item=>item.teamId)));
+                for (const teamId of teamIds) stamps.set(`board:${teamId}:status`,{teamId,path:'status',actor:entry.actor,at:entry.at,revision:entry.revision,type:entry.type,until:Date.now()+sharedHighlightDuration});
+            }
+        }
+        const changedCalls = new Map();
+        for (const [key, stamp] of stamps) {
+            if (stamp.teamId) {
+                const oldTeam = before.board.teams.find(team=>team.id===stamp.teamId), nextTeam = confirmed.board.teams.find(team=>team.id===stamp.teamId);
+                const oldValue = stamp.path === 'record' ? oldTeam : oldTeam?.[stamp.path], nextValue = stamp.path === 'record' ? nextTeam : nextTeam?.[stamp.path];
+                if (!stamp.actor || sameUser(stamp.actor) || JSON.stringify(oldValue) === JSON.stringify(nextValue)) { sharedMarks.delete(key); continue; }
+                sharedMarks.set(key,stamp); changedCalls.set('board:'+stamp.teamId,{...stamp,label:'unit '+(nextTeam?.name || oldTeam?.name || stamp.teamId)}); continue;
+            }
+            const oldCall = before.calls.find(call => call.id === stamp.callId), nextCall = confirmed.calls.find(call => call.id === stamp.callId);
+            if (!stamp.actor || sameUser(stamp.actor) || JSON.stringify(sharedValue(oldCall,stamp.path)) === JSON.stringify(sharedValue(nextCall,stamp.path))) { sharedMarks.delete(key); continue; }
+            sharedMarks.set(key,stamp); changedCalls.set(stamp.callId,{...stamp,label:'call #'+(nextCall?.number || oldCall?.number)});
+        }
+        if (changedCalls.size) {
+            const latest = [...changedCalls.values()].sort((a,b)=>b.revision-a.revision)[0];
+            sharedNotice = { ...latest, text: `${latest.actor} ${latest.type === 'call.close' ? 'closed' : latest.type === 'call.create' ? 'added' : 'updated'} ${latest.label}`, color: sharedColor(latest.actor) };
+        }
+        sharedBaseline = C.clone(confirmed);
+    }
+    function sharedTarget(refs,path) {
+        if (path === 'record') return { target: refs.row.querySelector('th') };
+        if (path === 'unit') return { target: refs.row.querySelector('.row-unit-cell') };
+        if (path === 'response') return { target: refs.row.querySelector('.response-cell') };
+        if (path === 'resources' || path === 'ems') return { target: path === 'resources' ? refs.resources : refs.ems };
+        const field = path === 'resolution' && refs.row.querySelector('.custom-outcome').hidden ? refs.outcomeSelect : refs.fields.get(path);
+        if (!field) return null;
+        const widget = searchableSelects.get(field);
+        return { target: widget?.host || field.parentElement, control: widget?.input || field, field };
+    }
+    function sharedUnitTargets(stamp) {
+        const control = stamp.path === 'location' || stamp.path === 'zone' ? $('location-'+stamp.teamId) : stamp.path === 'status' ? $('status-'+stamp.teamId) : null;
+        return [{target:control?.parentElement,control}, {target:$(stamp.teamId)}, {target:document.querySelector(`[data-move-team="${CSS.escape(stamp.teamId)}"]`)}].filter(item=>item.target);
+    }
+    function clearSharedMarker(target, marker) {
+        target.classList.remove('shared-edit-mark'); target.removeAttribute('data-shared-editor'); target.removeAttribute('data-shared-color');
+        if (target.title === marker.appliedTitle) target.title = marker.baseTitle;
+        if (marker.control) {
+            const descriptions = (marker.control.getAttribute('aria-describedby') || '').split(/\s+/).filter(id => id && id !== marker.badge.id);
+            if (descriptions.length) marker.control.setAttribute('aria-describedby',descriptions.join(' ')); else marker.control.removeAttribute('aria-describedby');
+        }
+        marker.badge.remove(); paintedSharedMarks.delete(target);
+    }
+    function paintSharedEdits() {
+        if (sharedBaseline && sharedBaseline.id !== current?.id) { sharedBaseline = null; sharedMarks.clear(); sharedNotice = null; }
+        const available = mode === 'shared' && screen === 'dispatch', now = Date.now(), desired = new Map();
+        for (const [key, stamp] of sharedMarks) {
+            if (stamp.until <= now) { sharedMarks.delete(key); continue; }
+            if (!available) continue;
+            const refs = stamp.teamId ? null : rowCache.get(stamp.callId); if (!stamp.teamId && (!refs || refs.row.hidden)) continue;
+            const targets = stamp.teamId ? sharedUnitTargets(stamp) : [sharedTarget(refs,stamp.path)];
+            for (const found of targets) {
+            if (!found?.target || found.target.hidden) continue;
+            const draft = fieldDrafts.get(fieldKey(stamp.callId,stamp.path));
+            const queued = stamp.teamId ? !!boardTimer || queue.some(entry=>entry.operation.type === 'board.replace' || entry.operation.type === 'board.patch' && entry.operation.data.fields.some(field=>field.path[0]==='teams' && field.path[1]===stamp.teamId)) : queue.some(entry => entry.operation.callId === stamp.callId && (stamp.path === 'record' || entry.operation.type === 'call.patch' && entry.operation.data.fields.some(field => field.path === stamp.path) || (sharedEffects[entry.operation.type] || []).includes(stamp.path)));
+            if (draft?.dirty || draft?.error || queued || found.target.contains(document.activeElement) || (activeChoice && activeChoice.select === found.field)) continue;
+            desired.set(found.target,{...found,stamp,key});
+            }
+        }
+        for (const [target, marker] of [...paintedSharedMarks]) if (!desired.has(target) || desired.get(target).stamp.revision !== marker.revision || desired.get(target).key !== marker.key) clearSharedMarker(target,marker);
+        for (const [target, item] of desired) {
+            const { stamp, control, key } = item;
+            const description = `${stamp.actor} updated ${stamp.teamId ? 'unit '+({name:'name',status:'status',location:'location',zone:'location',mealBreak:'meal break',record:'record'}[stamp.path] || stamp.path) : sharedFieldNames[stamp.path]} at ${when(stamp.at)}`;
+            let marker = paintedSharedMarks.get(target);
+            if (!marker) {
+                const badge = document.createElement('span'); badge.className = 'shared-editor-badge'; badge.id = 'shared-edit-'+(++sharedMarkerSequence);
+                const initials = stamp.actor.split(/[\s._-]+/).filter(Boolean).map(part=>part[0]).join('').slice(0,2).toUpperCase() || stamp.actor.slice(0,2).toUpperCase();
+                badge.innerHTML = `<span aria-hidden="true">${esc(initials)}</span><span class="sr-only">${esc(description)}</span>`;
+                marker = { badge,control,key,revision:stamp.revision,baseTitle:target.title || '',appliedTitle:'' }; paintedSharedMarks.set(target,marker);
+                target.classList.add('shared-edit-mark'); target.dataset.sharedEditor = stamp.actor; target.dataset.sharedColor = sharedColor(stamp.actor);
+                if (control) control.setAttribute('aria-describedby',[(control.getAttribute('aria-describedby') || ''),badge.id].filter(Boolean).join(' '));
+            }
+            if (target.title !== marker.appliedTitle) marker.baseTitle = target.title || '';
+            marker.appliedTitle = [marker.baseTitle,description].filter(Boolean).join('. '); target.title = marker.appliedTitle;
+            if (!target.contains(marker.badge)) target.append(marker.badge);
+        }
+        const showNotice = available && sharedNotice && sharedNotice.until > now;
+        sharedStatus.hidden = !showNotice; headerMeta.hidden = !!showNotice;
+        if (showNotice) {
+            if (sharedStatus.textContent !== sharedNotice.text) sharedStatus.textContent = sharedNotice.text;
+            sharedStatus.dataset.sharedColor = sharedNotice.color; sharedStatus.title = `${sharedNotice.text} at ${when(sharedNotice.at)}. Synced changes are highlighted briefly.`;
+        } else if (sharedNotice?.until <= now) sharedNotice = null;
+    }
     const nextResponse = stage => ({ dispatched: ['onscene', 'On scene'], onscene: ['transporting', 'Transport'], transporting: ['arrived', 'Arrived'], arrived: ['release', 'Clear unit'] }[stage]);
 
     function setChoices(select, html, value) {
@@ -747,6 +923,7 @@
         empty.hidden = !!visibleCount;
         empty.querySelector('td').textContent = needle ? 'No matching calls.' : callFilter === 'closed' ? 'No closed calls.' : !showClinicPatients && open.some(inClinicCare) ? 'No visible open calls.' : 'No open calls.';
         renderResponseTimers();
+        paintSharedEdits();
         $('call-post-suggestions').innerHTML = (selectedVenue === 'bill-graham' ? venuePosts : []).map(p => `<option value="${esc(p.name)}"></option>`).join('');
     }
     function showRowError(id, message) { if (id) rowErrors.set(id, message); notify(message, true); renderCalls(); }
@@ -760,6 +937,14 @@
         const path = input.dataset.callField, key = fieldKey(call.id, path), draft = fieldDrafts.get(key) || { expected: valueAt(call, path), dirty: true };
         clearTimeout(fieldTimers.get(key)); fieldTimers.delete(key);
         const value = path === 'patient.age' ? input.value.trim() === '' ? '' : Number(input.value) : input.value.trim();
+        // A delayed save can enter conflict while this input still has focus.
+        // Blurring to open review must not enqueue the same text a second time.
+        const queuedField = [...queue].reverse().filter(entry => entry.operation.callId === call.id && entry.operation.type === 'call.patch').flatMap(entry => entry.operation.data.fields).find(field => field.path === path);
+        if (queuedField && JSON.stringify(value) === JSON.stringify(queuedField.value)) {
+            fieldDrafts.delete(key);
+            if (mode === 'shared') void localWrite(activeEngine.draft(key, null)).catch(() => {});
+            return Promise.resolve(true);
+        }
         if (JSON.stringify(value) === JSON.stringify(draft.expected)) { fieldDrafts.delete(key); if (mode === 'shared') void localWrite(activeEngine.draft(key, null)).catch(() => {}); return Promise.resolve(true); }
         const fields = [{ path, expected: draft.expected, value }];
         const expectedBefore = draft.expected;
@@ -1513,6 +1698,7 @@
         const row = e.target.closest('[data-call-id]');
         if (row) { selectedCallId = row.dataset.callId; for (const [id, refs] of rowCache) refs.row.classList.toggle('is-selected', id === selectedCallId); }
         if (e.target.dataset.callField) beginField(e.target);
+        paintSharedEdits();
     });
     dock.addEventListener('input', e => {
         const input = e.target; if (!input.dataset.callField) return;
@@ -1621,6 +1807,6 @@
         if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'n' && !e.repeat && !dialog.open) { e.preventDefault(); void openCallForm(); }
     });
 
-    setInterval(() => renderResponseTimers(), 1000);
+    setInterval(() => { renderResponseTimers(); paintSharedEdits(); }, 1000);
     void bootstrap();
 })();

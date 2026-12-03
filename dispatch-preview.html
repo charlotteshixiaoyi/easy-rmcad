@@ -1881,6 +1881,77 @@ select option { background: var(--surface); color: var(--ink); }
     .call-choice-popup [role="option"] { min-height: 44px; padding-block: 11px; }
 }
 @media screen and (max-width: 560px) { .close-missing-fields { columns: 1; } }
+
+/* One operational header; setup and display controls live in Event tools. */
+.has-workspace .masthead .wrap { min-height: 56px; padding-block: 6px; gap: 16px; }
+.has-workspace .masthead .brand { flex: 1 1 240px; min-width: 0; gap: 9px; }
+.has-workspace .masthead .brand > div { min-width: 0; }
+.has-workspace .masthead .brand img { width: 28px; height: 28px; }
+.has-workspace .masthead .brand .eyebrow { display: none; }
+.has-workspace .masthead h1 { margin: 0; font-size: 1rem; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.header-event-meta, .shared-change-status { display: block; margin-top: 2px; font-size: .6875rem; line-height: 1.25; color: var(--header-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.has-workspace .masthead .header-status { min-width: 0; flex-shrink: 0; flex-wrap: nowrap; gap: 12px; }
+.has-workspace .masthead .pacific-clock { flex-shrink: 0; min-width: 78px; }
+.has-workspace .masthead #pacific-time { font-size: 1rem; line-height: 1.2; }
+.has-workspace .masthead .clock-caption { font-size: .625rem; }
+.has-workspace .workspace-navigation { width: auto; flex-wrap: nowrap; gap: 6px; }
+.has-workspace .workspace-navigation .secondary-btn { min-height: 32px; padding: 5px 8px; font-size: .8125rem; }
+.has-workspace #connection-state { max-width: 180px; margin: 0; padding: 4px 8px; border: 1px solid var(--header-line); border-radius: 5px; color: var(--header-muted); font-size: .75rem; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#connection-state[data-state="synced"] { color: var(--success-text); border-color: var(--success); background: var(--success-soft); }
+#connection-state:is([data-state="offline"],[data-state="training"],[data-state="review"],[data-state="auth"]) { color: var(--warning-text); border-color: var(--warning); background: var(--warning-soft); }
+#connection-state[data-state="error"] { color: var(--danger-text); border-color: var(--danger); background: var(--danger-soft); }
+.has-workspace #event-menu { flex-shrink: 0; }
+.has-workspace #event-menu > summary { min-height: 32px; padding: 5px 8px; border-radius: 4px; font-size: .8125rem; line-height: 1.4; }
+.has-workspace #event-menu > .event-menu-panel { box-sizing: border-box; top: calc(100% + 14px); width: 360px; max-width: calc(100vw - 24px); max-height: calc(100dvh - var(--workspace-header-height, 56px) - 14px); overflow-y: auto; overscroll-behavior: contain; padding: 8px; border-radius: 6px; }
+.event-menu-switch { display: grid; gap: 10px; padding: 8px 6px 12px; margin-bottom: 5px; border-bottom: 1px solid var(--line); }
+.event-menu-switch .event-picker { display: grid; grid-template-columns: 40px minmax(0,1fr); min-width: 0; gap: 4px 8px; }
+.has-workspace .event-menu-switch .event-picker select { width: 100%; min-width: 0; min-height: 36px; font-size: .875rem; }
+.event-menu-switch #event-caption { grid-column: 2; font-size: .75rem; line-height: 1.4; padding: 0; }
+.event-menu-switch .year-filter { gap: 8px; padding-left: 48px; font-size: .8125rem; }
+.has-workspace #event-menu .event-menu-panel > button { display: block; width: 100%; min-height: 36px; margin: 0; padding: 8px; border: 0; background: transparent; color: var(--ink); text-align: left; font-size: .8125rem; font-weight: 450; }
+.has-workspace #event-menu .event-menu-panel > button:not(:disabled):hover { background: var(--soft-surface); }
+.event-menu-board-setup { border-block: 1px solid var(--line); margin-block: 4px; }
+.has-workspace #event-menu .event-menu-board-setup > summary { padding: 8px; font-size: .8125rem; cursor: pointer; }
+.has-workspace #event-menu .board-setup-strip { display: grid; width: 100%; margin: 0 0 6px; padding: 10px 8px; }
+.has-workspace #event-menu .board-setup-strip[inert] { opacity: .6; }
+.has-workspace #event-menu .board-add-controls { display: grid; grid-template-columns: minmax(0,1fr); width: 100%; gap: 8px; }
+.has-workspace #event-menu :is(.controls,.location-form) { display: flex; width: 100%; min-width: 0; flex-wrap: nowrap; gap: 6px; }
+.has-workspace #event-menu .input-field { min-width: 0; flex: 1; }
+.has-workspace #event-menu .board-add-controls button { width: auto; flex: 0 0 auto; text-align: center; }
+.has-workspace #event-menu .board-setup-heading { flex-wrap: wrap; justify-content: flex-end; }
+.has-workspace #event-menu .board-setup-heading h2 { display: none; }
+.has-workspace #event-menu .setup-edit-button { width: auto; margin-left: auto; }
+.event-menu-display { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; padding: 10px 8px 4px; border-top: 1px solid var(--line); font-size: .8125rem; }
+.has-workspace .event-menu-display .appearance-btn { min-height: 32px; width: auto; padding: 5px 10px; border: 0; text-align: center; }
+.has-workspace.is-dispatch-mode .masthead { display: block; }
+.has-workspace.is-dispatch-mode main.wrap { height: calc(100dvh - var(--workspace-header-height, 56px)); }
+.has-workspace.is-dispatch-mode #call-dock .dispatch-mode-time { display: none; }
+@media screen and (max-width: 1000px) {
+    .has-workspace .masthead .wrap { flex-wrap: wrap; gap: 6px 12px; padding-block: 8px; }
+    .has-workspace .masthead .brand { flex-basis: 100%; }
+    .has-workspace .masthead .header-status { flex: 1 1 100%; width: 100%; flex-wrap: wrap; justify-content: space-between; gap: 6px 10px; }
+    .has-workspace .workspace-navigation { margin-left: auto; }
+    .has-workspace #event-menu > .event-menu-panel { position: fixed; top: calc(var(--workspace-header-height, 100px) + 4px); right: 12px; }
+    .has-workspace.is-dispatch-mode main.wrap { height: auto; min-height: calc(100dvh - var(--workspace-header-height, 100px)); }
+}
+
+/* Synced changes use editor colors separate from operational unit colors. */
+[data-shared-color="0"] { --shared-ink: #0f766e; --shared-soft: #e8f7f3; --shared-badge-text: #fff; }
+[data-shared-color="1"] { --shared-ink: #8b3ab3; --shared-soft: #f7eefc; --shared-badge-text: #fff; }
+[data-shared-color="2"] { --shared-ink: #2563c5; --shared-soft: #edf3ff; --shared-badge-text: #fff; }
+[data-shared-color="3"] { --shared-ink: #a2500d; --shared-soft: #fff3e6; --shared-badge-text: #fff; }
+:root[data-theme="night"] [data-shared-color="0"] { --shared-ink: #67d8c2; --shared-soft: #163b38; --shared-badge-text: #101827; }
+:root[data-theme="night"] [data-shared-color="1"] { --shared-ink: #d7a1f3; --shared-soft: #352344; --shared-badge-text: #101827; }
+:root[data-theme="night"] [data-shared-color="2"] { --shared-ink: #96bbff; --shared-soft: #203351; --shared-badge-text: #101827; }
+:root[data-theme="night"] [data-shared-color="3"] { --shared-ink: #f1bf7e; --shared-soft: #3c2c1c; --shared-badge-text: #101827; }
+.shared-edit-mark { outline: 2px solid var(--shared-ink); outline-offset: -2px; animation: shared-edit-arrival .25s ease-out; }
+.dispatch-call-row > td.shared-edit-mark, .shared-edit-mark:is(button,label,.searchable-select,.custom-outcome) { position: relative; }
+.roster-table td.shared-edit-mark, .shared-edit-mark:is(.team-badge,.venue-unit) { position: relative; }
+.shared-editor-badge { position: absolute; z-index: 5; top: -5px; right: 4px; min-width: 16px; height: 15px; padding: 1px 3px; border-radius: 3px; background: var(--shared-ink); color: var(--shared-badge-text); font: 650 10px/13px var(--font-ui); white-space: nowrap; pointer-events: none; }
+.shared-change-status { color: var(--shared-ink); font-weight: 600; }
+@keyframes shared-edit-arrival { from { background-color: var(--shared-soft); } to { background-color: transparent; } }
+@media (prefers-reduced-motion: reduce) { .shared-edit-mark { animation: none; } }
+@media screen and (max-width: 1000px) { .dispatch-call-row > th.shared-edit-mark { position: relative; } }
     </style>
 <!-- Third-party licenses
 yjs
@@ -4170,6 +4241,15 @@ ${n.toString()}`)},kr=class{constructor(t){this.patterns=[],this.$state=t}if(t,n
             for (const t of event.board.teams) if (!nextBoard.teams.some(x => x.id === t.id)) changes.push(`Removed unit ${t.name}`);
             if (event.board.notes !== nextBoard.notes) changes.push('Updated shift notes');
             if (!changes.length && JSON.stringify(nextBoard) !== JSON.stringify(event.board)) changes.push('Updated board settings or posts');
+            const boardFields = [];
+            for (const collection of ['teams','locations']) for (const id of new Set([...event.board[collection],...nextBoard[collection]].map(item=>item.id))) {
+                const before = event.board[collection].find(item=>item.id===id), after = nextBoard[collection].find(item=>item.id===id);
+                if (!before || !after) { boardFields.push({path:[collection,id],before:before || null,after:after || null}); continue; }
+                for (const key of collection === 'teams' ? ['name','status','zone','location','mealBreak'] : ['name']) {
+                    if (JSON.stringify(before[key] ?? null) !== JSON.stringify(after[key] ?? null)) boardFields.push({path:[collection,id,key],before:before[key] ?? null,after:after[key] ?? null});
+                }
+            }
+            details = { boardFields };
             event.board = nextBoard; message = changes.join('; ') || 'Saved board';
         } else if (operation.type === 'call.create') {
             if (event.calls.length >= 3000) fail('This event has reached its call limit.');
@@ -4568,6 +4648,9 @@ ${n.toString()}`)},kr=class{constructor(t){this.patterns=[],this.$state=t}if(t,n
     let toastTimer, polling = false, trainingSaveFailed = false;
     let screen = 'shows', workspaceReady = false, showListPaint = '';
     const callHistory = new Map();
+    const sharedMarks = new Map(), paintedSharedMarks = new Map();
+    const sharedHighlightDuration = 10000;
+    let sharedBaseline = null, sharedNotice = null, sharedMarkerSequence = 0;
     let queue = [], lastBoardPaint = null;
     const offlineStore = window.dispatchOfflineStore || new window.DispatchStorage.IndexedStore();
     const engines = new Map();
@@ -4600,6 +4683,7 @@ ${n.toString()}`)},kr=class{constructor(t){this.patterns=[],this.$state=t}if(t,n
             onChange: view => {
                 if (activeEngine !== instance || accountKey(user) !== owner || mode !== 'shared' || (dialog.open && dialog.dataset.view === 'login')) return;
                 const switched = rowEventId !== view.event.id;
+                receiveSharedEdits(instance.state.confirmed, instance.state.audit || [], switched || screen !== 'dispatch');
                 current = view.event; audit = view.audit; queue = view.queue; syncView = view;
                 applyCurrent();
                 if (switched) for (const [key, draft] of Object.entries(view.drafts)) {
@@ -4645,6 +4729,23 @@ ${n.toString()}`)},kr=class{constructor(t){this.patterns=[],this.$state=t}if(t,n
     const headerNav = document.createElement('nav'); headerNav.className = 'workspace-navigation'; headerNav.setAttribute('aria-label', 'Workspace'); headerNav.hidden = true;
     headerNav.innerHTML = '<button id="shows-home" type="button" class="secondary-btn" data-event-tool="shows">Shows</button><button id="top-manage-users" type="button" class="secondary-btn" data-event-tool="users" hidden>Manage users</button><button id="signout-action" type="button" class="secondary-btn" data-event-tool="logout" hidden>Log out</button>';
     document.querySelector('.header-status').append(headerNav);
+    const headerStatus = document.querySelector('.header-status'), eventMenu = $('event-menu'), eventPanel = eventMenu.querySelector('div');
+    eventPanel.classList.add('event-menu-panel');
+    const eventSwitch = document.createElement('div'); eventSwitch.className = 'event-menu-switch';
+    eventSwitch.append(strip.querySelector('.event-picker'), strip.querySelector('.year-filter'));
+    eventPanel.prepend(eventSwitch, $('new-event'));
+    const boardSetup = document.querySelector('.board-setup-strip');
+    const boardSetupMenu = document.createElement('details'); boardSetupMenu.className = 'event-menu-board-setup';
+    boardSetupMenu.innerHTML = '<summary>Board setup</summary>'; boardSetupMenu.append(boardSetup);
+    eventPanel.insertBefore(boardSetupMenu, $('event-edit-action'));
+    const headerDisplay = document.createElement('div'); headerDisplay.className = 'event-menu-display'; headerDisplay.innerHTML = '<span>Display</span>';
+    headerDisplay.append(document.querySelector('.masthead .appearance-picker')); eventPanel.append(headerDisplay);
+    headerStatus.insertBefore($('connection-state'), headerStatus.firstChild);
+    headerStatus.insertBefore(eventMenu, headerNav);
+    const headerMeta = document.createElement('span'); headerMeta.id = 'header-event-meta'; headerMeta.className = 'header-event-meta';
+    const sharedStatus = document.createElement('span'); sharedStatus.id = 'shared-change-status'; sharedStatus.className = 'shared-change-status'; sharedStatus.hidden = true;
+    sharedStatus.setAttribute('role', 'status'); sharedStatus.setAttribute('aria-live', 'polite'); sharedStatus.setAttribute('aria-atomic', 'true');
+    document.querySelector('.brand h1').parentElement.append(headerMeta, sharedStatus);
     const workspaceHeader = document.querySelector('.masthead');
     function measureWorkspaceHeader() {
         document.documentElement.style.setProperty('--workspace-header-height', Math.ceil(workspaceHeader.getBoundingClientRect().height) + 'px');
@@ -4652,6 +4753,9 @@ ${n.toString()}`)},kr=class{constructor(t){this.patterns=[],this.$state=t}if(t,n
     measureWorkspaceHeader();
     if (window.ResizeObserver) new window.ResizeObserver(measureWorkspaceHeader).observe(workspaceHeader);
     window.addEventListener('resize', measureWorkspaceHeader);
+    eventMenu.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && eventMenu.open) { event.preventDefault(); event.stopPropagation(); eventMenu.open = false; eventMenu.querySelector('summary').focus(); }
+    });
     const banner = document.createElement('div'); banner.className = 'workspace-banner'; banner.id = 'workspace-banner'; banner.setAttribute('role', 'status'); strip.after(banner);
     const dock = document.createElement('section'); dock.id = 'call-dock'; dock.className = 'call-console'; dock.setAttribute('aria-label', 'Call logging');
     dock.innerHTML = `<div class="call-console-toolbar">
@@ -4796,7 +4900,8 @@ ${n.toString()}`)},kr=class{constructor(t){this.patterns=[],this.$state=t}if(t,n
         $('event-select').disabled = value;
         $('new-show').disabled = value || user?.role !== 'supervisor' || mode === 'loading';
         for (const button of $('show-list').querySelectorAll('[data-open-show]')) button.disabled = value;
-        $('connection-state').textContent = mode === 'shared' ? syncLabel() : value ? 'Saving…' : trainingSaveFailed ? 'Not saved' : '';
+        updateConnectionStatus();
+        boardSetup.inert = readonly() || value;
         for (const id of ['save-indicator', 'dispatch-mode-save']) {
             const indicator = $(id); if (!indicator) continue;
             const failed = localSaveFailed || trainingSaveFailed;
@@ -4804,6 +4909,27 @@ ${n.toString()}`)},kr=class{constructor(t){this.patterns=[],this.$state=t}if(t,n
             indicator.dataset.error = String(failed); indicator.hidden = !failed;
         }
         for (const fieldset of dialog.querySelectorAll('fieldset')) fieldset.disabled = value || (fieldset.id === 'resource-checks' && (readonly() || !C.active(current?.calls.find(c => c.id === selectedCallId) || { stage: 'closed' })));
+    }
+    function updateConnectionStatus() {
+        const badge = $('connection-state'), pending = queue.filter(entry => entry.status !== 'conflict').length;
+        const conflicts = queue.filter(entry => entry.status === 'conflict').length;
+        let text, state;
+        if (localSaveFailed || trainingSaveFailed) { text = 'Not saved'; state = 'error'; }
+        else if (mode === 'training') { text = 'Training'; state = 'training'; }
+        else if (mode === 'loading') { text = 'Connecting…'; state = 'loading'; }
+        else if (!user) { text = 'Sign in'; state = 'auth'; }
+        else if (syncView?.accessDenied) { text = 'Access changed'; state = 'error'; }
+        else if (syncView?.authRequired) { text = 'Sign in to sync'; state = 'auth'; }
+        else if (syncView?.status === 'offline') { text = pending ? `Offline · ${pending} pending` : 'Offline'; state = 'offline'; }
+        else if (conflicts) { text = `Review ${conflicts} ${conflicts === 1 ? 'change' : 'changes'}`; state = 'review'; }
+        else if (localWrites) { text = 'Saving…'; state = 'syncing'; }
+        else if (pending) { text = `Syncing ${pending}`; state = 'syncing'; }
+        else if (syncView?.status === 'local' || Object.keys(syncView?.drafts || {}).length) { text = 'Saved locally'; state = 'local'; }
+        else { text = syncView ? 'Synced' : 'Connected'; state = 'synced'; }
+        if (badge.textContent !== text) badge.textContent = text;
+        badge.dataset.state = state;
+        badge.title = mode === 'training' ? 'Training mode. Changes are saved in this browser.' : `${syncLabel()}${user ? ` · ${user.username} (${roleLabel(user.role)})` : ''}`;
+        badge.setAttribute('aria-label', `${text}. ${badge.title}`);
     }
     async function api(path, options = {}) {
         const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), 10000);
@@ -4867,28 +4993,36 @@ ${n.toString()}`)},kr=class{constructor(t){this.patterns=[],this.$state=t}if(t,n
         $('change-password-action').hidden = mode !== 'shared' || !user;
         $('signout-action').hidden = mode !== 'shared';
         $('training-example-action').hidden = mode !== 'training'; $('training-import-action').hidden = mode !== 'training';
-        banner.innerHTML = mode === 'training' ? '<strong>Training</strong>' : mode === 'shared' ? `<strong>${esc(user ? roleLabel(user.role) : 'Sign in')}</strong>${current?.status === 'closed' ? '<span>Event closed</span>' : ''}` : '';
-        banner.hidden = !banner.textContent;
+        let bannerHTML = mode === 'training' ? '<strong>Training</strong>' : mode === 'shared' ? `<strong>${esc(user ? roleLabel(user.role) : 'Sign in')}</strong>${current?.status === 'closed' ? '<span>Event closed</span>' : ''}` : '';
+        if (current?.status === 'closed' && mode === 'training') bannerHTML += '<span>Event closed</span>';
+        banner.hidden = current?.status !== 'closed';
         if (mode === 'shared' && syncView) {
             const conflicts = queue.filter(entry => entry.status === 'conflict').length;
-            if (syncView.status === 'offline') banner.innerHTML += '<span>Offline. Keep working. Changes will sync when connected.</span><button type="button" id="retry-save" class="secondary-btn">Retry sync</button>';
-            if (syncView.authRequired) banner.innerHTML += '<span>Your changes are saved on this device.</span><button type="button" data-event-tool="signin" class="secondary-btn">Sign in to sync</button>';
-            if (conflicts) banner.innerHTML += `<button type="button" data-event-tool="conflicts" class="secondary-btn">Review ${conflicts} conflicting ${conflicts === 1 ? 'change' : 'changes'}</button>`;
-            banner.hidden = false;
+            if (syncView.status === 'offline') bannerHTML += '<span>Offline. Keep working. Changes will sync when connected.</span><button type="button" id="retry-save" class="secondary-btn">Retry sync</button>';
+            if (syncView.authRequired) bannerHTML += '<span>Your changes are saved on this device.</span><button type="button" data-event-tool="signin" class="secondary-btn">Sign in to sync</button>';
+            if (conflicts) bannerHTML += `<button type="button" data-event-tool="conflicts" class="secondary-btn">Review ${conflicts} conflicting ${conflicts === 1 ? 'change' : 'changes'}</button>`;
+            banner.hidden = !(current?.status === 'closed' || syncView.status === 'offline' || syncView.authRequired || syncView.accessDenied || conflicts || localSaveFailed);
         }
+        // Keep action buttons in place while a field blurs or another poll arrives.
+        if (banner.innerHTML !== bannerHTML) banner.innerHTML = bannerHTML;
         renderShowMenu(); renderNavigation();
         setBusy(busy);
     }
     function renderNavigation() {
         const ready = workspaceReady && !!user && !user.mustChangePassword;
         const menu = screen === 'shows';
-        showMenu.hidden = !ready || !menu; shell.hidden = !ready || menu; strip.hidden = !ready || menu;
+        showMenu.hidden = !ready || !menu; shell.hidden = !ready || menu; strip.hidden = true;
+        eventMenu.hidden = !ready; boardSetupMenu.hidden = !ready || menu;
         headerNav.hidden = !ready;
         $('shows-home').setAttribute('aria-current', menu ? 'page' : 'false');
         $('top-manage-users').hidden = !ready || mode !== 'shared' || user?.role !== 'supervisor';
         $('signout-action').hidden = !ready || mode !== 'shared';
         document.body.classList.toggle('is-show-menu', menu || !ready);
-        document.querySelector('.brand h1').textContent = menu || !ready ? 'Shows' : 'Dispatch board';
+        const heading = document.querySelector('.brand h1');
+        heading.textContent = menu || !ready ? 'Shows' : current?.name || 'Dispatch board';
+        heading.title = current && !menu ? `${current.name} · ${current.date} · ${current.venueName || 'Venue not set'}` : 'Shows';
+        headerMeta.textContent = current && !menu ? current.venueName || current.date : 'Event EMS';
+        paintSharedEdits();
         if (menu || !ready) banner.hidden = true;
     }
     function renderShowMenu() {
@@ -4925,6 +5059,128 @@ ${n.toString()}`)},kr=class{constructor(t){this.patterns=[],this.$state=t}if(t,n
     const valueAt = (call, path) => { const keys = path.split('.'); return keys.length === 2 ? call[keys[0]]?.[keys[1]] ?? '' : call[path]; };
     const rowCall = id => current?.calls.find(c => c.id === id);
     const fieldKey = (id, path) => id + ':' + path;
+    const sharedFieldNames = { record: 'call', reporter: 'reporting party', location: 'location', unit: 'unit assignment', response: 'response status', 'patient.age': 'age', 'patient.sex': 'sex', 'patient.chiefComplaint': 'CC / Notes', nature: 'nature of call', resolution: 'resolution', ems: '911 activation', 'ems.destination': 'transport destination', 'ems.agency': 'EMS agency', 'ems.unitIdentifier': 'responding apparatus/unit', resources: 'supporting resources' };
+    const sharedEffects = { 'call.assign': ['unit','response'], 'call.reassign': ['unit','response'], 'call.release': ['unit','response'], 'call.progress': ['unit','response'], 'call.correctStage': ['unit','response'], 'call.ems': ['ems'], 'call.resource.add': ['unit','resources'], 'call.resource.complete': ['unit','resources'], 'call.resources': ['resources'], 'call.close': ['unit','response','resources','resolution'], 'call.cancel': ['unit','response','resources','resolution'], 'call.reopen': ['response','resolution'] };
+    const sharedColor = actor => [...String(actor)].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) >>> 0, 0) % 4;
+    const sameUser = actor => String(actor).toLocaleLowerCase('en-US') === String(user?.username || '').toLocaleLowerCase('en-US');
+    function sharedValue(call, path) {
+        if (!call) return null;
+        if (path === 'record') return call;
+        if (path === 'unit') return [call.assignments, (call.resourceTasks || []).map(task => [task.id,task.teamId,task.name,task.completedAt])];
+        if (path === 'response') return [call.stage,call.assignments.map(assignment => [assignment.teamId,assignment.stage,assignment.releasedAt,assignment.destination])];
+        if (path === 'resources') return [call.resources,call.resourceTasks];
+        if (path === 'ems') return call.timestamps.emsRequested;
+        return valueAt(call,path) ?? '';
+    }
+    function receiveSharedEdits(confirmed, entries, seed = false) {
+        if (!confirmed) return;
+        if (seed || !sharedBaseline || sharedBaseline.id !== confirmed.id) {
+            sharedBaseline = C.clone(confirmed); sharedMarks.clear(); sharedNotice = null; return;
+        }
+        if (confirmed.revision <= sharedBaseline.revision) return;
+        const before = sharedBaseline, fresh = entries.filter(entry => !entry.pending && entry.revision > before.revision && entry.revision <= confirmed.revision).sort((a,b) => a.revision-b.revision);
+        const stamps = new Map();
+        for (const entry of fresh) {
+            if (!entry.callId) {
+                for (const change of entry.details?.boardFields || []) if (change.path[0] === 'teams') {
+                    const teamId = change.path[1], path = change.path[2] || 'record';
+                    stamps.set(`board:${teamId}:${path}`,{ teamId,path,actor:entry.actor,at:entry.at,revision:entry.revision,type:entry.type,until:Date.now()+sharedHighlightDuration });
+                }
+                continue;
+            }
+            const paths = new Set(['record', ...(sharedEffects[entry.type] || [])]);
+            if (entry.type === 'call.patch') for (const change of entry.details?.changes || []) if (sharedFieldNames[change.field]) paths.add(change.field);
+            if (entry.type === 'call.edit') for (const path of ['reporter','location','nature','patient.age','patient.sex','patient.chiefComplaint']) {
+                if (JSON.stringify(valueAt(entry.details?.before || {},path)) !== JSON.stringify(valueAt(entry.details?.after || {},path))) paths.add(path);
+            }
+            for (const path of paths) stamps.set(fieldKey(entry.callId,path), { callId: entry.callId, path, actor: entry.actor, at: entry.at, revision: entry.revision, type: entry.type, until: Date.now()+sharedHighlightDuration });
+            if (paths.has('unit')) {
+                const related = [before.calls.find(call=>call.id===entry.callId),confirmed.calls.find(call=>call.id===entry.callId)].filter(Boolean);
+                const teamIds = new Set(related.flatMap(call=>[...call.assignments,...(call.resourceTasks || [])].map(item=>item.teamId)));
+                for (const teamId of teamIds) stamps.set(`board:${teamId}:status`,{teamId,path:'status',actor:entry.actor,at:entry.at,revision:entry.revision,type:entry.type,until:Date.now()+sharedHighlightDuration});
+            }
+        }
+        const changedCalls = new Map();
+        for (const [key, stamp] of stamps) {
+            if (stamp.teamId) {
+                const oldTeam = before.board.teams.find(team=>team.id===stamp.teamId), nextTeam = confirmed.board.teams.find(team=>team.id===stamp.teamId);
+                const oldValue = stamp.path === 'record' ? oldTeam : oldTeam?.[stamp.path], nextValue = stamp.path === 'record' ? nextTeam : nextTeam?.[stamp.path];
+                if (!stamp.actor || sameUser(stamp.actor) || JSON.stringify(oldValue) === JSON.stringify(nextValue)) { sharedMarks.delete(key); continue; }
+                sharedMarks.set(key,stamp); changedCalls.set('board:'+stamp.teamId,{...stamp,label:'unit '+(nextTeam?.name || oldTeam?.name || stamp.teamId)}); continue;
+            }
+            const oldCall = before.calls.find(call => call.id === stamp.callId), nextCall = confirmed.calls.find(call => call.id === stamp.callId);
+            if (!stamp.actor || sameUser(stamp.actor) || JSON.stringify(sharedValue(oldCall,stamp.path)) === JSON.stringify(sharedValue(nextCall,stamp.path))) { sharedMarks.delete(key); continue; }
+            sharedMarks.set(key,stamp); changedCalls.set(stamp.callId,{...stamp,label:'call #'+(nextCall?.number || oldCall?.number)});
+        }
+        if (changedCalls.size) {
+            const latest = [...changedCalls.values()].sort((a,b)=>b.revision-a.revision)[0];
+            sharedNotice = { ...latest, text: `${latest.actor} ${latest.type === 'call.close' ? 'closed' : latest.type === 'call.create' ? 'added' : 'updated'} ${latest.label}`, color: sharedColor(latest.actor) };
+        }
+        sharedBaseline = C.clone(confirmed);
+    }
+    function sharedTarget(refs,path) {
+        if (path === 'record') return { target: refs.row.querySelector('th') };
+        if (path === 'unit') return { target: refs.row.querySelector('.row-unit-cell') };
+        if (path === 'response') return { target: refs.row.querySelector('.response-cell') };
+        if (path === 'resources' || path === 'ems') return { target: path === 'resources' ? refs.resources : refs.ems };
+        const field = path === 'resolution' && refs.row.querySelector('.custom-outcome').hidden ? refs.outcomeSelect : refs.fields.get(path);
+        if (!field) return null;
+        const widget = searchableSelects.get(field);
+        return { target: widget?.host || field.parentElement, control: widget?.input || field, field };
+    }
+    function sharedUnitTargets(stamp) {
+        const control = stamp.path === 'location' || stamp.path === 'zone' ? $('location-'+stamp.teamId) : stamp.path === 'status' ? $('status-'+stamp.teamId) : null;
+        return [{target:control?.parentElement,control}, {target:$(stamp.teamId)}, {target:document.querySelector(`[data-move-team="${CSS.escape(stamp.teamId)}"]`)}].filter(item=>item.target);
+    }
+    function clearSharedMarker(target, marker) {
+        target.classList.remove('shared-edit-mark'); target.removeAttribute('data-shared-editor'); target.removeAttribute('data-shared-color');
+        if (target.title === marker.appliedTitle) target.title = marker.baseTitle;
+        if (marker.control) {
+            const descriptions = (marker.control.getAttribute('aria-describedby') || '').split(/\s+/).filter(id => id && id !== marker.badge.id);
+            if (descriptions.length) marker.control.setAttribute('aria-describedby',descriptions.join(' ')); else marker.control.removeAttribute('aria-describedby');
+        }
+        marker.badge.remove(); paintedSharedMarks.delete(target);
+    }
+    function paintSharedEdits() {
+        if (sharedBaseline && sharedBaseline.id !== current?.id) { sharedBaseline = null; sharedMarks.clear(); sharedNotice = null; }
+        const available = mode === 'shared' && screen === 'dispatch', now = Date.now(), desired = new Map();
+        for (const [key, stamp] of sharedMarks) {
+            if (stamp.until <= now) { sharedMarks.delete(key); continue; }
+            if (!available) continue;
+            const refs = stamp.teamId ? null : rowCache.get(stamp.callId); if (!stamp.teamId && (!refs || refs.row.hidden)) continue;
+            const targets = stamp.teamId ? sharedUnitTargets(stamp) : [sharedTarget(refs,stamp.path)];
+            for (const found of targets) {
+            if (!found?.target || found.target.hidden) continue;
+            const draft = fieldDrafts.get(fieldKey(stamp.callId,stamp.path));
+            const queued = stamp.teamId ? !!boardTimer || queue.some(entry=>entry.operation.type === 'board.replace' || entry.operation.type === 'board.patch' && entry.operation.data.fields.some(field=>field.path[0]==='teams' && field.path[1]===stamp.teamId)) : queue.some(entry => entry.operation.callId === stamp.callId && (stamp.path === 'record' || entry.operation.type === 'call.patch' && entry.operation.data.fields.some(field => field.path === stamp.path) || (sharedEffects[entry.operation.type] || []).includes(stamp.path)));
+            if (draft?.dirty || draft?.error || queued || found.target.contains(document.activeElement) || (activeChoice && activeChoice.select === found.field)) continue;
+            desired.set(found.target,{...found,stamp,key});
+            }
+        }
+        for (const [target, marker] of [...paintedSharedMarks]) if (!desired.has(target) || desired.get(target).stamp.revision !== marker.revision || desired.get(target).key !== marker.key) clearSharedMarker(target,marker);
+        for (const [target, item] of desired) {
+            const { stamp, control, key } = item;
+            const description = `${stamp.actor} updated ${stamp.teamId ? 'unit '+({name:'name',status:'status',location:'location',zone:'location',mealBreak:'meal break',record:'record'}[stamp.path] || stamp.path) : sharedFieldNames[stamp.path]} at ${when(stamp.at)}`;
+            let marker = paintedSharedMarks.get(target);
+            if (!marker) {
+                const badge = document.createElement('span'); badge.className = 'shared-editor-badge'; badge.id = 'shared-edit-'+(++sharedMarkerSequence);
+                const initials = stamp.actor.split(/[\s._-]+/).filter(Boolean).map(part=>part[0]).join('').slice(0,2).toUpperCase() || stamp.actor.slice(0,2).toUpperCase();
+                badge.innerHTML = `<span aria-hidden="true">${esc(initials)}</span><span class="sr-only">${esc(description)}</span>`;
+                marker = { badge,control,key,revision:stamp.revision,baseTitle:target.title || '',appliedTitle:'' }; paintedSharedMarks.set(target,marker);
+                target.classList.add('shared-edit-mark'); target.dataset.sharedEditor = stamp.actor; target.dataset.sharedColor = sharedColor(stamp.actor);
+                if (control) control.setAttribute('aria-describedby',[(control.getAttribute('aria-describedby') || ''),badge.id].filter(Boolean).join(' '));
+            }
+            if (target.title !== marker.appliedTitle) marker.baseTitle = target.title || '';
+            marker.appliedTitle = [marker.baseTitle,description].filter(Boolean).join('. '); target.title = marker.appliedTitle;
+            if (!target.contains(marker.badge)) target.append(marker.badge);
+        }
+        const showNotice = available && sharedNotice && sharedNotice.until > now;
+        sharedStatus.hidden = !showNotice; headerMeta.hidden = !!showNotice;
+        if (showNotice) {
+            if (sharedStatus.textContent !== sharedNotice.text) sharedStatus.textContent = sharedNotice.text;
+            sharedStatus.dataset.sharedColor = sharedNotice.color; sharedStatus.title = `${sharedNotice.text} at ${when(sharedNotice.at)}. Synced changes are highlighted briefly.`;
+        } else if (sharedNotice?.until <= now) sharedNotice = null;
+    }
     const nextResponse = stage => ({ dispatched: ['onscene', 'On scene'], onscene: ['transporting', 'Transport'], transporting: ['arrived', 'Arrived'], arrived: ['release', 'Clear unit'] }[stage]);
 
     function setChoices(select, html, value) {
@@ -5291,6 +5547,7 @@ ${n.toString()}`)},kr=class{constructor(t){this.patterns=[],this.$state=t}if(t,n
         empty.hidden = !!visibleCount;
         empty.querySelector('td').textContent = needle ? 'No matching calls.' : callFilter === 'closed' ? 'No closed calls.' : !showClinicPatients && open.some(inClinicCare) ? 'No visible open calls.' : 'No open calls.';
         renderResponseTimers();
+        paintSharedEdits();
         $('call-post-suggestions').innerHTML = (selectedVenue === 'bill-graham' ? venuePosts : []).map(p => `<option value="${esc(p.name)}"></option>`).join('');
     }
     function showRowError(id, message) { if (id) rowErrors.set(id, message); notify(message, true); renderCalls(); }
@@ -5304,6 +5561,14 @@ ${n.toString()}`)},kr=class{constructor(t){this.patterns=[],this.$state=t}if(t,n
         const path = input.dataset.callField, key = fieldKey(call.id, path), draft = fieldDrafts.get(key) || { expected: valueAt(call, path), dirty: true };
         clearTimeout(fieldTimers.get(key)); fieldTimers.delete(key);
         const value = path === 'patient.age' ? input.value.trim() === '' ? '' : Number(input.value) : input.value.trim();
+        // A delayed save can enter conflict while this input still has focus.
+        // Blurring to open review must not enqueue the same text a second time.
+        const queuedField = [...queue].reverse().filter(entry => entry.operation.callId === call.id && entry.operation.type === 'call.patch').flatMap(entry => entry.operation.data.fields).find(field => field.path === path);
+        if (queuedField && JSON.stringify(value) === JSON.stringify(queuedField.value)) {
+            fieldDrafts.delete(key);
+            if (mode === 'shared') void localWrite(activeEngine.draft(key, null)).catch(() => {});
+            return Promise.resolve(true);
+        }
         if (JSON.stringify(value) === JSON.stringify(draft.expected)) { fieldDrafts.delete(key); if (mode === 'shared') void localWrite(activeEngine.draft(key, null)).catch(() => {}); return Promise.resolve(true); }
         const fields = [{ path, expected: draft.expected, value }];
         const expectedBefore = draft.expected;
@@ -6057,6 +6322,7 @@ ${n.toString()}`)},kr=class{constructor(t){this.patterns=[],this.$state=t}if(t,n
         const row = e.target.closest('[data-call-id]');
         if (row) { selectedCallId = row.dataset.callId; for (const [id, refs] of rowCache) refs.row.classList.toggle('is-selected', id === selectedCallId); }
         if (e.target.dataset.callField) beginField(e.target);
+        paintSharedEdits();
     });
     dock.addEventListener('input', e => {
         const input = e.target; if (!input.dataset.callField) return;
@@ -6165,7 +6431,7 @@ ${n.toString()}`)},kr=class{constructor(t){this.patterns=[],this.$state=t}if(t,n
         if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'n' && !e.repeat && !dialog.open) { e.preventDefault(); void openCallForm(); }
     });
 
-    setInterval(() => renderResponseTimers(), 1000);
+    setInterval(() => { renderResponseTimers(); paintSharedEdits(); }, 1000);
     void bootstrap();
 })();
 

@@ -58,7 +58,7 @@ test('manager UI creates accounts, changes roles, resets passwords and creates s
 test('dispatcher and viewer interfaces hide manager controls', async () => {
     for (const role of ['dispatcher', 'viewer']) {
         const h = await harness(async url => ({ ok: true, status: 200, json: async () => url.endsWith('/session') ? { mode: 'shared', authenticated: true, user: { id: 'test-account', username: role, role }, csrf: 'synthetic' } : { events: [] } }));
-        await waitFor(() => h.el('connection-state').textContent === role);
+        await waitFor(() => h.el('connection-state').textContent === 'Connected');
         assert.equal(h.el('manage-users-action').hidden, true);
         assert.equal(h.el('event-access-action'), null);
         assert.equal(h.el('new-event').disabled, true);
