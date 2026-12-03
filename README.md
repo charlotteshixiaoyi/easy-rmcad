@@ -35,13 +35,6 @@ npm start
 
 Open [http://127.0.0.1:8080](http://127.0.0.1:8080). Setup prints a temporary password; the first sign-in asks you to choose a new one. Create a show, add accounts through **Manage users**, and add units or posts through **Event tools → Add teams or posts**.
 
-On an existing installation, skip `setup:manager` and keep using the same `DB_PATH`. The default database is `.data/dispatch.sqlite`.
-
-### Try shared editing
-
-1. Sign in with one account in a normal browser window and a second account in a private window.
-2. Open the same show and call in both windows, keeping both visible.
-3. Type in different parts of CC / Notes. Both screens should show the merged text and the other editor's cursor. Try changing a dropdown or unit response status too.
 
 ## Training and builds
 
