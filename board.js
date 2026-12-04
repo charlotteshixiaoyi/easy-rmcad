@@ -47,6 +47,9 @@ let callActionTeam = null;
 let callActionView = 'dispatch';
 let venueFloor = 'all';
 let venueAngle = 18;
+let venueZoom = 1;
+let venuePan = { x: 0, y: 0 };
+let venuePanDrag = null;
 let venueDrag = null;
 let suppressVenueClickUntil = 0;
 let locations = [];
@@ -982,6 +985,7 @@ function initializeDispatchMode() {
 }
 
 function setView(view, focus = false) {
+    if (view !== 'venue') finishVenuePan();
     if (dispatchModeActive && view !== (document.body.classList.contains('is-board-dispatch-mode') ? 'dispatch' : 'venue')) exitDispatchMode(false);
     hideCallActions();
     activeView = view;
@@ -1037,6 +1041,7 @@ function renderVenue() {
     document.getElementById('venue-content').hidden = !billGraham;
     document.getElementById('venue-no-view').hidden = billGraham;
     if (!billGraham) {
+        finishVenuePan();
         if (dispatchModeActive && !document.body.classList.contains('is-board-dispatch-mode')) exitDispatchMode(false);
         document.getElementById('venue-canvas').replaceChildren();
         document.getElementById('venue-unassigned-tray').replaceChildren();
@@ -1305,6 +1310,59 @@ function arrangeVenueLabels(svg) {
         }
     }
     svg.setAttribute('viewBox', view.join(' '));
+    applyVenueCamera();
+}
+
+// Keep the fitted SVG viewport and label layout stable while moving its contents.
+// Pan is stored in map coordinates so zooming preserves the current focus.
+function applyVenueCamera() {
+    const svg = document.getElementById('venue-canvas').querySelector('svg');
+    const world = svg?.querySelector('.venue-map-world');
+    if (!world) return;
+    const [x, y, width, height] = svg.getAttribute('viewBox').split(/\s+/).map(Number);
+    const tx = (x + width / 2) * (1 - venueZoom) + venuePan.x * venueZoom;
+    const ty = (y + height / 2) * (1 - venueZoom) + venuePan.y * venueZoom;
+    world.setAttribute('transform', `matrix(${venueZoom} 0 0 ${venueZoom} ${tx} ${ty})`);
+}
+
+function setVenueZoom(value) {
+    if (!Number.isFinite(value)) return;
+    venueZoom = Math.max(.5, Math.min(3, value));
+    const percent = `${Math.round(venueZoom * 100)}%`;
+    const slider = document.getElementById('venue-zoom');
+    slider.value = String(Math.round(venueZoom * 100));
+    slider.setAttribute('aria-valuetext', percent);
+    document.getElementById('venue-zoom-value').textContent = percent;
+    applyVenueCamera();
+}
+
+function panVenueMap(dx, dy) {
+    const svg = document.getElementById('venue-canvas').querySelector('svg');
+    if (!svg) return;
+    const screen = svg.getScreenCTM?.();
+    if (screen) {
+        const inverse = screen.inverse();
+        venuePan.x += (inverse.a * dx + inverse.c * dy) / venueZoom;
+        venuePan.y += (inverse.b * dx + inverse.d * dy) / venueZoom;
+    } else {
+        const [, , width, height] = svg.getAttribute('viewBox').split(/\s+/).map(Number);
+        const rect = svg.getBoundingClientRect();
+        const scale = Math.min(rect.width / width, rect.height / height) * venueZoom;
+        if (!Number.isFinite(scale) || scale <= 0) return;
+        venuePan.x += dx / scale;
+        venuePan.y += dy / scale;
+    }
+    applyVenueCamera();
+}
+
+function finishVenuePan(event) {
+    if (!venuePanDrag || (event?.pointerId !== undefined && event.pointerId !== venuePanDrag.pointerId)) return;
+    const { pointerId, moving } = venuePanDrag;
+    venuePanDrag = null;
+    const canvas = document.getElementById('venue-canvas');
+    canvas.classList.remove('is-panning');
+    if (canvas.hasPointerCapture?.(pointerId)) canvas.releasePointerCapture(pointerId);
+    if (moving) suppressVenueClickUntil = Date.now() + 350;
 }
 
 function renderVenueMap() {
@@ -1426,7 +1484,7 @@ function renderVenueMap() {
         return point.map(n => n.toFixed(1)).join(',');
     }).join(' ');
     const gradients = venueBallGradients('venue-ball');
-    let drawing = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${mapWidth} ${height}" role="group" aria-labelledby="venue-svg-title"><title id="venue-svg-title">Bill Graham Civic Auditorium: ${focused ? floors[0].name : '3D view'}</title><defs>${gradients}</defs>`;
+    let drawing = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${mapWidth} ${height}" role="group" aria-labelledby="venue-svg-title"><title id="venue-svg-title">Bill Graham Civic Auditorium: ${focused ? floors[0].name : '3D view'}</title><defs>${gradients}</defs><g class="venue-map-world">`;
     for (const { level, y, floorStretch, frontStretch, posts, labelTop, labelBottom } of [...layout].reverse()) {
         const count = teams.filter(team => venuePostForTeam(team)?.level === level.id).length;
         const floorPoint = (x, z, bottom = 0) => {
@@ -1492,12 +1550,10 @@ function renderVenueMap() {
         }
         drawing += '</g></g>';
     }
-    drawing += '</svg>';
+    drawing += '</g></svg>';
     document.getElementById('venue-canvas').innerHTML = drawing;
     arrangeVenueLabels(document.getElementById('venue-canvas').querySelector('svg'));
     renderUnassignedVenueTeams();
-    document.getElementById('venue-rotate-left').disabled = venueAngle <= -30;
-    document.getElementById('venue-rotate-right').disabled = venueAngle >= 42;
 }
 
 function highlightVenueTarget(target) {
@@ -1541,9 +1597,15 @@ function initializeVenue() {
         renderVenue();
         document.querySelector(`[data-venue-level="${venueFloor}"]`).focus({ preventScroll: true });
     });
-    document.getElementById('venue-rotate-left').addEventListener('click', () => { venueAngle = Math.max(-30, venueAngle - 12); renderVenueMap(); });
-    document.getElementById('venue-rotate-right').addEventListener('click', () => { venueAngle = Math.min(42, venueAngle + 12); renderVenueMap(); });
-    document.getElementById('venue-reset').addEventListener('click', () => { venueAngle = 18; venueFloor = 'all'; renderVenue(); });
+    document.getElementById('venue-zoom').addEventListener('input', event => setVenueZoom(Number(event.target.value) / 100));
+    document.getElementById('venue-reset').addEventListener('click', () => {
+        finishVenuePan();
+        venueAngle = 18;
+        venueFloor = 'all';
+        venuePan = { x: 0, y: 0 };
+        setVenueZoom(1);
+        renderVenue();
+    });
     document.getElementById('venue-search').addEventListener('input', renderVenueUnits);
     document.getElementById('venue-unit-filter').addEventListener('change', renderVenueUnits);
     document.getElementById('venue-deselect').addEventListener('click', () => {
@@ -1584,6 +1646,31 @@ function initializeVenue() {
         renderVenue();
     });
     const canvas = document.getElementById('venue-canvas');
+    canvas.addEventListener('pointerdown', event => {
+        if (event.button !== 0 || event.isPrimary === false || venuePanDrag || venueDrag || event.target.closest('[data-map-team]') || !canvas.querySelector('svg')) return;
+        venuePanDrag = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, moving: false };
+    });
+    document.addEventListener('pointermove', event => {
+        if (!venuePanDrag || event.pointerId !== venuePanDrag.pointerId) return;
+        if (!venuePanDrag.moving && Math.hypot(event.clientX - venuePanDrag.startX, event.clientY - venuePanDrag.startY) < 6) return;
+        event.preventDefault();
+        if (!venuePanDrag.moving) {
+            hideCallActions();
+            venuePanDrag.moving = true;
+            canvas.setPointerCapture?.(event.pointerId);
+            canvas.classList.add('is-panning');
+        }
+        panVenueMap(event.clientX - venuePanDrag.x, event.clientY - venuePanDrag.y);
+        venuePanDrag.x = event.clientX;
+        venuePanDrag.y = event.clientY;
+    }, { passive: false });
+    document.addEventListener('pointerup', finishVenuePan);
+    document.addEventListener('pointercancel', finishVenuePan);
+    canvas.addEventListener('lostpointercapture', event => {
+        // Touch capture transfers from the touched SVG element to the canvas.
+        if (event.target === canvas) finishVenuePan(event);
+    });
+    window.addEventListener('blur', () => finishVenuePan());
     canvas.addEventListener('dragover', event => {
         const target = event.target.closest('[data-venue-post]');
         if (target) { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; }
@@ -1620,7 +1707,7 @@ function initializeVenue() {
         });
         surface.addEventListener('pointerdown', event => {
             const unit = event.target.closest('[data-map-team]');
-            if (unit && event.button === 0) venueDrag = { id: unit.dataset.mapTeam, pointerId: event.pointerId, x: event.clientX, y: event.clientY, moving: false };
+            if (unit && event.button === 0 && event.isPrimary !== false && !venuePanDrag && !venueDrag) venueDrag = { id: unit.dataset.mapTeam, pointerId: event.pointerId, x: event.clientX, y: event.clientY, moving: false };
         });
     }
     document.addEventListener('pointermove', event => {
@@ -1656,6 +1743,7 @@ function initializeVenue() {
     document.addEventListener('pointercancel', finishVenueDrag);
     document.addEventListener('keydown', event => {
         if (event.key !== 'Escape') return;
+        if (venuePanDrag) { event.preventDefault(); finishVenuePan(); return; }
         if (callActionTeam) { event.preventDefault(); hideCallActions(true); return; }
         if (venueDrag) { suppressVenueClickUntil = Date.now() + 350; finishVenueDrag(); return; }
         if (dispatchModeActive) { event.preventDefault(); exitDispatchMode(); return; }

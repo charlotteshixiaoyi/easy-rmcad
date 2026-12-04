@@ -137,14 +137,13 @@ test('map marker pointer drag routes correctly and cancellation keeps the post',
  document.fire('pointerup',{pointerId:2,clientX:60,clientY:60});
  assert.equal(state().teams[1].location,'venue-4-larkin');
 });
-test('floor filters, rotation, and reset do not mutate assignments',()=>{
+test('floor filters and reset do not mutate assignments',()=>{
  el('venue-show-third').checked=false;el('venue-show-third').fire('change');
  el('venue-show-basement').checked=false;el('venue-show-basement').fire('change');
  const before=state();
  document.querySelector('[data-venue-level="2"]').click();
  assert.equal(document.querySelectorAll('.venue-floor').length,1);
  assert.equal(document.querySelectorAll('.venue-zone-surface').length,4);
- el('venue-rotate-left').click();
  document.querySelector('[data-venue-level="4"]').click();
  assert.equal(document.querySelectorAll('.venue-zone-surface').length,4);
  assert.equal(document.querySelector('.venue-floor-name').textContent,'4th floor');

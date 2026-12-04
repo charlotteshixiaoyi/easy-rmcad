@@ -29,6 +29,16 @@ Run `npm run dev` and open http://localhost:8080.
 
 The functional checks use an in-memory DOM. Browser layout needs the review below in addition to those checks.
 
+## Map navigation
+
+`npm run test:map` checks live slider updates from 50% to 300%, panning at each zoom level, fitted SVG coordinate conversion, focus preservation, click placement, unit dragging, pointer cancellation, redraws, and Reset. These checks are also included in `npm test`.
+
+- In Venue 3D at Bill Graham, confirm the level buttons, Pit, additional locations, Zoom, and Reset share the map toolbar, with no venue heading, rotation buttons, or pan hint above the map. Drag the Zoom slider right to enlarge the map and left to shrink it. Check the percentage updates while dragging. Focus the slider and use the arrow keys, Home, and End.
+- Drag the map background or a floor with a mouse and with one finger. Check that the map follows the pointer at 50%, 100%, and 300%, including outside the map edge. Release, cancel, or press Escape and check that movement stops.
+- Select a unit, then pan across a different post. Its assignment should stay the same. A click on that post should still place the selected unit, and dragging a unit marker should still move that unit.
+- Pan to a floor and then zoom. The center of the view should keep the same focus. Change status, change floor, and switch tabs; the zoom setting should remain. Use Reset to restore all floors, the default angle, centered panning, and 100% zoom.
+- Repeat in both themes, fullscreen, and at phone widths. Confirm the slider stays horizontal and fits within the map card.
+
 ## Shared edit indicators
 
 `npm run test:collaboration` checks the shared field model, concurrent text and choice edits, raw whitespace, cursor positions, deterministic older actions, draft upgrades, durable retries, length-limit recovery, stream authentication, show isolation, editor presence, role revocation, and compatibility with servers without the new features. It also retains the earlier highlight and draft checks.

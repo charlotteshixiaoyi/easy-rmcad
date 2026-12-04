@@ -10,8 +10,8 @@
     <link rel="apple-touch-icon" href="./dispatch-192.png">
     <link rel="manifest" href="./manifest.webmanifest">
     <script src="./appearance.js?v=28"></script>
-    <link rel="stylesheet" href="./board.css?v=33">
-    <script src="./board.js?v=34" defer></script>
+    <link rel="stylesheet" href="./board.css?v=35">
+    <script src="./board.js?v=36" defer></script>
     <link rel="stylesheet" href="./workspace.css?v=22">
     <script src="./vendor/yjs.js?v=1" defer></script>
     <script src="./note-crdt.js?v=1" defer></script>
@@ -102,20 +102,6 @@
         <section id="venue-panel" role="tabpanel" aria-labelledby="venue-tab" hidden>
             <div id="venue-no-view" class="venue-no-view"><p>No view</p></div>
             <div id="venue-content" hidden>
-            <div class="venue-heading">
-                <h2>Bill Graham Civic Auditorium</h2>
-                <div class="dispatch-mode-controls">
-                    <div class="appearance-picker dispatch-appearance" role="group" aria-label="Display mode">
-                    <button type="button" class="appearance-btn" data-theme-choice="light" aria-pressed="false">Light</button>
-                    <button type="button" class="appearance-btn" data-theme-choice="night" aria-pressed="true">Night</button>
-                </div>
-                    <div id="dispatch-mode-status" class="dispatch-mode-status" hidden>
-                        <div class="dispatch-mode-time" aria-label="Current Pacific time"><time id="dispatch-mode-clock">00:00:00</time><span id="dispatch-mode-zone">PT</span></div>
-                        <button type="button" id="dispatch-mode-undo" class="secondary-btn" disabled title="Undo last change (Ctrl/Cmd+Z)">Undo</button>
-                    </div>
-                    <button type="button" id="dispatch-mode-toggle" class="secondary-btn" aria-pressed="false" aria-controls="venue-content">Full-screen dispatch</button>
-                </div>
-            </div>
             <p id="dispatch-mode-save" class="dispatch-mode-save" role="status" data-error="false" hidden></p>
             <div class="venue-layout">
                 <div class="venue-map-card">
@@ -130,13 +116,29 @@
                                 <label><input type="checkbox" id="venue-show-third"><span id="venue-third-label">Third floor</span></label>
                             </div>
                         </details>
-                        <div class="venue-camera" role="group" aria-label="3D view controls">
-                            <button type="button" id="venue-rotate-left" title="Rotate left" aria-label="Rotate venue left">↶</button>
-                            <button type="button" id="venue-rotate-right" title="Rotate right" aria-label="Rotate venue right">↷</button>
+                        <div class="venue-zoom">
+                            <label for="venue-zoom">Zoom</label>
+                            <span aria-hidden="true">−</span>
+                            <input id="venue-zoom" type="range" min="50" max="300" step="1" value="100" aria-controls="venue-canvas" aria-valuetext="100%">
+                            <span aria-hidden="true">+</span>
+                            <output id="venue-zoom-value" for="venue-zoom">100%</output>
+                        </div>
+                        <div class="venue-camera" role="group" aria-label="Map view controls">
                             <button type="button" id="venue-reset" title="Reset view">Reset</button>
                         </div>
                         <label class="sr-only" for="venue-team-picker">Select unit</label>
                         <select id="venue-team-picker" class="venue-team-picker"><option value="">Unit</option></select>
+                        <div class="dispatch-mode-controls">
+                            <div class="appearance-picker dispatch-appearance" role="group" aria-label="Display mode">
+                                <button type="button" class="appearance-btn" data-theme-choice="light" aria-pressed="false">Light</button>
+                                <button type="button" class="appearance-btn" data-theme-choice="night" aria-pressed="true">Night</button>
+                            </div>
+                            <div id="dispatch-mode-status" class="dispatch-mode-status" hidden>
+                                <div class="dispatch-mode-time" aria-label="Current Pacific time"><time id="dispatch-mode-clock">00:00:00</time><span id="dispatch-mode-zone">PT</span></div>
+                                <button type="button" id="dispatch-mode-undo" class="secondary-btn" disabled title="Undo last change (Ctrl/Cmd+Z)">Undo</button>
+                            </div>
+                            <button type="button" id="dispatch-mode-toggle" class="secondary-btn" aria-pressed="false" aria-controls="venue-content">Full-screen dispatch</button>
+                        </div>
                     </div>
                     <div id="venue-canvas" class="venue-canvas" role="region" aria-label="Venue map" tabindex="0"></div>
                     <div class="venue-map-footer">

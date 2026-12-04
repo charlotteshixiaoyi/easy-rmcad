@@ -344,8 +344,6 @@ h2 { font-size: var(--text-ui); font-weight: 600; letter-spacing: normal; }
 .view-tab:hover, .view-tab[aria-selected="true"] { color: var(--teal); }
 .view-tab[aria-selected="true"] { border-bottom-color: var(--teal); }
 .venue-no-view { display: grid; place-items: center; min-height: 320px; background: var(--surface); border: 1px solid var(--line); border-radius: 3px; color: var(--muted); font-size: var(--text-ui); }
-.venue-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
-.venue-heading h2 { font-size: var(--text-title); }
 .venue-layout { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 12px; height: max(320px, calc(100dvh - 322px)); max-height: 850px; align-items: stretch; }
 .venue-map-card { display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; border: 1px solid var(--line); border-radius: 3px; background: var(--surface); overflow: hidden; }
 .venue-map-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; padding: 8px 10px; flex-shrink: 0; }
@@ -358,12 +356,16 @@ h2 { font-size: var(--text-ui); font-weight: 600; letter-spacing: normal; }
 .additional-locations-menu label { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 9px; white-space: nowrap; cursor: pointer; }
 .additional-locations-menu label:hover { background: var(--accent-soft); border-radius: 4px; }
 .additional-locations-menu input { width: 16px; height: 16px; accent-color: var(--teal); }
-.venue-camera { display: flex; gap: 3px; margin-left: auto; }
+.venue-camera { display: flex; flex-shrink: 0; gap: 3px; }
 .venue-camera button { min-width: 30px; min-height: 34px; border: 1px solid var(--line); border-radius: 3px; padding: 5px 7px; background: var(--surface); color: var(--muted); font-size: 1rem; }
 .venue-camera button:last-child { font-size: var(--text-meta); }
 .venue-team-picker { display: none; min-width: 0; min-height: 36px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 3px; background: var(--surface); color: var(--ink); font-size: var(--text-meta); }
-.venue-canvas { flex: 1; min-height: 0; width: 100%; padding: 0 6px; }
+.venue-zoom { display: flex; align-items: center; gap: 5px; flex: 1 1 170px; max-width: 240px; min-width: 160px; margin-left: auto; color: var(--muted); font-size: .875rem; }
+.venue-zoom input { flex: 1; min-width: 60px; width: 100%; height: 34px; margin: 0; padding: 0; accent-color: var(--teal); direction: ltr; writing-mode: horizontal-tb; cursor: pointer; touch-action: none; }
+.venue-zoom output { min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums; }
+.venue-canvas { flex: 1; min-height: 0; width: 100%; padding: 0 6px; overflow: hidden; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .venue-canvas > svg { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; }
+.venue-canvas.is-panning, .venue-canvas.is-panning * { cursor: grabbing; }
 .venue-floor-name { fill: var(--muted); font-family: inherit; font-size: 18px; font-weight: 600; }
 .venue-floor-detail { fill: var(--faint); font-family: inherit; font-size: 12px; }
 .venue-slab { fill: var(--soft-surface); stroke: var(--map-outline); stroke-width: 1; }
@@ -469,11 +471,8 @@ h2 { font-size: var(--text-ui); font-weight: 600; letter-spacing: normal; }
     .header-status { margin-left: auto; }
     .venue-picker { order: 3; flex: 1 1 100%; display: flex; align-items: center; gap: 10px; }
     .venue-picker select { flex: 1; width: 0; min-height: 34px; font-size: var(--text-ui); }
-    .venue-heading h2 { font-size: var(--text-ui); }
-    .venue-heading { gap: 8px; }
     .venue-map-card { height: max(280px, calc(100dvh - 390px)); }
     .venue-map-toolbar { gap: 5px; padding: 6px; }
-    .venue-camera { margin-left: auto; }
     .venue-team-picker { flex: 1; width: 110px; font-size: 1rem; }
     .venue-search, .venue-filter, .post-name-select, .input-field select { font-size: 1rem; }
     .venue-sidebar { gap: 10px; }
@@ -503,8 +502,6 @@ body.is-dispatch-mode { overflow: hidden; }
 .is-dispatch-mode :is(.masthead, .overview, .action-bar, .view-tabs, .team-roster, .activity-layout, .board-tools, .app-footer) { display: none; }
 .is-dispatch-mode main.wrap { width: 100%; max-width: none; height: 100vh; height: 100dvh; padding: 8px; }
 .is-dispatch-mode :is(#venue-panel, #venue-content) { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.is-dispatch-mode .venue-heading { flex-shrink: 0; min-height: 44px; margin-bottom: 8px; }
-.is-dispatch-mode .venue-heading h2 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .is-dispatch-mode .venue-layout { display: grid; grid-template-columns: minmax(0, 1fr) clamp(230px, 24vw, 320px); flex: 1; min-height: 0; height: auto; max-height: none; }
 .is-dispatch-mode .venue-map-card { height: 100%; min-height: 0; }
 .is-dispatch-mode .venue-sidebar { display: flex; flex-direction: column; min-height: 0; height: 100%; overflow: auto; }
@@ -521,9 +518,7 @@ body.is-dispatch-mode { overflow: hidden; }
     .dispatch-mode-hint { display: none; }
 }
 @media (max-width: 700px) {
-    .venue-heading { flex-wrap: wrap; }
     .dispatch-mode-controls { width: 100%; justify-content: flex-end; }
-    .is-dispatch-mode .venue-heading h2 { display: none; }
     .is-dispatch-mode .dispatch-mode-controls { justify-content: space-between; gap: 8px; }
     .is-dispatch-mode .dispatch-mode-status { gap: 8px; }
     .is-dispatch-mode .venue-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(150px, 34%); gap: 8px; }
@@ -639,8 +634,6 @@ select option { background: var(--surface); color: var(--ink); }
 .is-venue-view .overview .metric { min-height: 52px; padding: 8px 14px; }
 .is-venue-view .overview .metric-value { font-size: var(--text-number); }
 .is-dispatch-mode main.wrap { background: var(--canvas); }
-.is-dispatch-mode .venue-heading { flex-wrap: wrap; }
-.is-dispatch-mode .venue-heading h2 { flex: 1 1 200px; }
 .is-dispatch-mode .dispatch-mode-controls { flex-wrap: wrap; max-width: 100%; }
 @media (max-width: 1050px) {
     .masthead .wrap { flex-wrap: wrap; gap: 12px; }
@@ -685,6 +678,7 @@ select option { background: var(--surface); color: var(--ink); }
 }
 @media (pointer: coarse) {
     .appearance-btn, .venue-camera button, .venue-levels button, .venue-picker select, .venue-filter, .venue-search { min-height: 44px; }
+    .venue-zoom input { height: 44px; }
 }
 
 @media screen and (max-width: 1000px) {

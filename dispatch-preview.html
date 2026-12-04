@@ -418,8 +418,6 @@ h2 { font-size: var(--text-ui); font-weight: 600; letter-spacing: normal; }
 .view-tab:hover, .view-tab[aria-selected="true"] { color: var(--teal); }
 .view-tab[aria-selected="true"] { border-bottom-color: var(--teal); }
 .venue-no-view { display: grid; place-items: center; min-height: 320px; background: var(--surface); border: 1px solid var(--line); border-radius: 3px; color: var(--muted); font-size: var(--text-ui); }
-.venue-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
-.venue-heading h2 { font-size: var(--text-title); }
 .venue-layout { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 12px; height: max(320px, calc(100dvh - 322px)); max-height: 850px; align-items: stretch; }
 .venue-map-card { display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; border: 1px solid var(--line); border-radius: 3px; background: var(--surface); overflow: hidden; }
 .venue-map-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; padding: 8px 10px; flex-shrink: 0; }
@@ -432,12 +430,16 @@ h2 { font-size: var(--text-ui); font-weight: 600; letter-spacing: normal; }
 .additional-locations-menu label { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 9px; white-space: nowrap; cursor: pointer; }
 .additional-locations-menu label:hover { background: var(--accent-soft); border-radius: 4px; }
 .additional-locations-menu input { width: 16px; height: 16px; accent-color: var(--teal); }
-.venue-camera { display: flex; gap: 3px; margin-left: auto; }
+.venue-camera { display: flex; flex-shrink: 0; gap: 3px; }
 .venue-camera button { min-width: 30px; min-height: 34px; border: 1px solid var(--line); border-radius: 3px; padding: 5px 7px; background: var(--surface); color: var(--muted); font-size: 1rem; }
 .venue-camera button:last-child { font-size: var(--text-meta); }
 .venue-team-picker { display: none; min-width: 0; min-height: 36px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 3px; background: var(--surface); color: var(--ink); font-size: var(--text-meta); }
-.venue-canvas { flex: 1; min-height: 0; width: 100%; padding: 0 6px; }
+.venue-zoom { display: flex; align-items: center; gap: 5px; flex: 1 1 170px; max-width: 240px; min-width: 160px; margin-left: auto; color: var(--muted); font-size: .875rem; }
+.venue-zoom input { flex: 1; min-width: 60px; width: 100%; height: 34px; margin: 0; padding: 0; accent-color: var(--teal); direction: ltr; writing-mode: horizontal-tb; cursor: pointer; touch-action: none; }
+.venue-zoom output { min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums; }
+.venue-canvas { flex: 1; min-height: 0; width: 100%; padding: 0 6px; overflow: hidden; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .venue-canvas > svg { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; }
+.venue-canvas.is-panning, .venue-canvas.is-panning * { cursor: grabbing; }
 .venue-floor-name { fill: var(--muted); font-family: inherit; font-size: 18px; font-weight: 600; }
 .venue-floor-detail { fill: var(--faint); font-family: inherit; font-size: 12px; }
 .venue-slab { fill: var(--soft-surface); stroke: var(--map-outline); stroke-width: 1; }
@@ -543,11 +545,8 @@ h2 { font-size: var(--text-ui); font-weight: 600; letter-spacing: normal; }
     .header-status { margin-left: auto; }
     .venue-picker { order: 3; flex: 1 1 100%; display: flex; align-items: center; gap: 10px; }
     .venue-picker select { flex: 1; width: 0; min-height: 34px; font-size: var(--text-ui); }
-    .venue-heading h2 { font-size: var(--text-ui); }
-    .venue-heading { gap: 8px; }
     .venue-map-card { height: max(280px, calc(100dvh - 390px)); }
     .venue-map-toolbar { gap: 5px; padding: 6px; }
-    .venue-camera { margin-left: auto; }
     .venue-team-picker { flex: 1; width: 110px; font-size: 1rem; }
     .venue-search, .venue-filter, .post-name-select, .input-field select { font-size: 1rem; }
     .venue-sidebar { gap: 10px; }
@@ -577,8 +576,6 @@ body.is-dispatch-mode { overflow: hidden; }
 .is-dispatch-mode :is(.masthead, .overview, .action-bar, .view-tabs, .team-roster, .activity-layout, .board-tools, .app-footer) { display: none; }
 .is-dispatch-mode main.wrap { width: 100%; max-width: none; height: 100vh; height: 100dvh; padding: 8px; }
 .is-dispatch-mode :is(#venue-panel, #venue-content) { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.is-dispatch-mode .venue-heading { flex-shrink: 0; min-height: 44px; margin-bottom: 8px; }
-.is-dispatch-mode .venue-heading h2 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .is-dispatch-mode .venue-layout { display: grid; grid-template-columns: minmax(0, 1fr) clamp(230px, 24vw, 320px); flex: 1; min-height: 0; height: auto; max-height: none; }
 .is-dispatch-mode .venue-map-card { height: 100%; min-height: 0; }
 .is-dispatch-mode .venue-sidebar { display: flex; flex-direction: column; min-height: 0; height: 100%; overflow: auto; }
@@ -595,9 +592,7 @@ body.is-dispatch-mode { overflow: hidden; }
     .dispatch-mode-hint { display: none; }
 }
 @media (max-width: 700px) {
-    .venue-heading { flex-wrap: wrap; }
     .dispatch-mode-controls { width: 100%; justify-content: flex-end; }
-    .is-dispatch-mode .venue-heading h2 { display: none; }
     .is-dispatch-mode .dispatch-mode-controls { justify-content: space-between; gap: 8px; }
     .is-dispatch-mode .dispatch-mode-status { gap: 8px; }
     .is-dispatch-mode .venue-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(150px, 34%); gap: 8px; }
@@ -713,8 +708,6 @@ select option { background: var(--surface); color: var(--ink); }
 .is-venue-view .overview .metric { min-height: 52px; padding: 8px 14px; }
 .is-venue-view .overview .metric-value { font-size: var(--text-number); }
 .is-dispatch-mode main.wrap { background: var(--canvas); }
-.is-dispatch-mode .venue-heading { flex-wrap: wrap; }
-.is-dispatch-mode .venue-heading h2 { flex: 1 1 200px; }
 .is-dispatch-mode .dispatch-mode-controls { flex-wrap: wrap; max-width: 100%; }
 @media (max-width: 1050px) {
     .masthead .wrap { flex-wrap: wrap; gap: 12px; }
@@ -759,6 +752,7 @@ select option { background: var(--surface); color: var(--ink); }
 }
 @media (pointer: coarse) {
     .appearance-btn, .venue-camera button, .venue-levels button, .venue-picker select, .venue-filter, .venue-search { min-height: 44px; }
+    .venue-zoom input { height: 44px; }
 }
 
 @media screen and (max-width: 1000px) {
@@ -2127,20 +2121,6 @@ SOFTWARE.
         <section id="venue-panel" role="tabpanel" aria-labelledby="venue-tab" hidden>
             <div id="venue-no-view" class="venue-no-view"><p>No view</p></div>
             <div id="venue-content" hidden>
-            <div class="venue-heading">
-                <h2>Bill Graham Civic Auditorium</h2>
-                <div class="dispatch-mode-controls">
-                    <div class="appearance-picker dispatch-appearance" role="group" aria-label="Display mode">
-                    <button type="button" class="appearance-btn" data-theme-choice="light" aria-pressed="false">Light</button>
-                    <button type="button" class="appearance-btn" data-theme-choice="night" aria-pressed="true">Night</button>
-                </div>
-                    <div id="dispatch-mode-status" class="dispatch-mode-status" hidden>
-                        <div class="dispatch-mode-time" aria-label="Current Pacific time"><time id="dispatch-mode-clock">00:00:00</time><span id="dispatch-mode-zone">PT</span></div>
-                        <button type="button" id="dispatch-mode-undo" class="secondary-btn" disabled title="Undo last change (Ctrl/Cmd+Z)">Undo</button>
-                    </div>
-                    <button type="button" id="dispatch-mode-toggle" class="secondary-btn" aria-pressed="false" aria-controls="venue-content">Full-screen dispatch</button>
-                </div>
-            </div>
             <p id="dispatch-mode-save" class="dispatch-mode-save" role="status" data-error="false" hidden></p>
             <div class="venue-layout">
                 <div class="venue-map-card">
@@ -2155,13 +2135,29 @@ SOFTWARE.
                                 <label><input type="checkbox" id="venue-show-third"><span id="venue-third-label">Third floor</span></label>
                             </div>
                         </details>
-                        <div class="venue-camera" role="group" aria-label="3D view controls">
-                            <button type="button" id="venue-rotate-left" title="Rotate left" aria-label="Rotate venue left">↶</button>
-                            <button type="button" id="venue-rotate-right" title="Rotate right" aria-label="Rotate venue right">↷</button>
+                        <div class="venue-zoom">
+                            <label for="venue-zoom">Zoom</label>
+                            <span aria-hidden="true">−</span>
+                            <input id="venue-zoom" type="range" min="50" max="300" step="1" value="100" aria-controls="venue-canvas" aria-valuetext="100%">
+                            <span aria-hidden="true">+</span>
+                            <output id="venue-zoom-value" for="venue-zoom">100%</output>
+                        </div>
+                        <div class="venue-camera" role="group" aria-label="Map view controls">
                             <button type="button" id="venue-reset" title="Reset view">Reset</button>
                         </div>
                         <label class="sr-only" for="venue-team-picker">Select unit</label>
                         <select id="venue-team-picker" class="venue-team-picker"><option value="">Unit</option></select>
+                        <div class="dispatch-mode-controls">
+                            <div class="appearance-picker dispatch-appearance" role="group" aria-label="Display mode">
+                                <button type="button" class="appearance-btn" data-theme-choice="light" aria-pressed="false">Light</button>
+                                <button type="button" class="appearance-btn" data-theme-choice="night" aria-pressed="true">Night</button>
+                            </div>
+                            <div id="dispatch-mode-status" class="dispatch-mode-status" hidden>
+                                <div class="dispatch-mode-time" aria-label="Current Pacific time"><time id="dispatch-mode-clock">00:00:00</time><span id="dispatch-mode-zone">PT</span></div>
+                                <button type="button" id="dispatch-mode-undo" class="secondary-btn" disabled title="Undo last change (Ctrl/Cmd+Z)">Undo</button>
+                            </div>
+                            <button type="button" id="dispatch-mode-toggle" class="secondary-btn" aria-pressed="false" aria-controls="venue-content">Full-screen dispatch</button>
+                        </div>
                     </div>
                     <div id="venue-canvas" class="venue-canvas" role="region" aria-label="Venue map" tabindex="0"></div>
                     <div class="venue-map-footer">
@@ -2270,6 +2266,9 @@ let callActionTeam = null;
 let callActionView = 'dispatch';
 let venueFloor = 'all';
 let venueAngle = 18;
+let venueZoom = 1;
+let venuePan = { x: 0, y: 0 };
+let venuePanDrag = null;
 let venueDrag = null;
 let suppressVenueClickUntil = 0;
 let locations = [];
@@ -3205,6 +3204,7 @@ function initializeDispatchMode() {
 }
 
 function setView(view, focus = false) {
+    if (view !== 'venue') finishVenuePan();
     if (dispatchModeActive && view !== (document.body.classList.contains('is-board-dispatch-mode') ? 'dispatch' : 'venue')) exitDispatchMode(false);
     hideCallActions();
     activeView = view;
@@ -3260,6 +3260,7 @@ function renderVenue() {
     document.getElementById('venue-content').hidden = !billGraham;
     document.getElementById('venue-no-view').hidden = billGraham;
     if (!billGraham) {
+        finishVenuePan();
         if (dispatchModeActive && !document.body.classList.contains('is-board-dispatch-mode')) exitDispatchMode(false);
         document.getElementById('venue-canvas').replaceChildren();
         document.getElementById('venue-unassigned-tray').replaceChildren();
@@ -3528,6 +3529,59 @@ function arrangeVenueLabels(svg) {
         }
     }
     svg.setAttribute('viewBox', view.join(' '));
+    applyVenueCamera();
+}
+
+// Keep the fitted SVG viewport and label layout stable while moving its contents.
+// Pan is stored in map coordinates so zooming preserves the current focus.
+function applyVenueCamera() {
+    const svg = document.getElementById('venue-canvas').querySelector('svg');
+    const world = svg?.querySelector('.venue-map-world');
+    if (!world) return;
+    const [x, y, width, height] = svg.getAttribute('viewBox').split(/\s+/).map(Number);
+    const tx = (x + width / 2) * (1 - venueZoom) + venuePan.x * venueZoom;
+    const ty = (y + height / 2) * (1 - venueZoom) + venuePan.y * venueZoom;
+    world.setAttribute('transform', `matrix(${venueZoom} 0 0 ${venueZoom} ${tx} ${ty})`);
+}
+
+function setVenueZoom(value) {
+    if (!Number.isFinite(value)) return;
+    venueZoom = Math.max(.5, Math.min(3, value));
+    const percent = `${Math.round(venueZoom * 100)}%`;
+    const slider = document.getElementById('venue-zoom');
+    slider.value = String(Math.round(venueZoom * 100));
+    slider.setAttribute('aria-valuetext', percent);
+    document.getElementById('venue-zoom-value').textContent = percent;
+    applyVenueCamera();
+}
+
+function panVenueMap(dx, dy) {
+    const svg = document.getElementById('venue-canvas').querySelector('svg');
+    if (!svg) return;
+    const screen = svg.getScreenCTM?.();
+    if (screen) {
+        const inverse = screen.inverse();
+        venuePan.x += (inverse.a * dx + inverse.c * dy) / venueZoom;
+        venuePan.y += (inverse.b * dx + inverse.d * dy) / venueZoom;
+    } else {
+        const [, , width, height] = svg.getAttribute('viewBox').split(/\s+/).map(Number);
+        const rect = svg.getBoundingClientRect();
+        const scale = Math.min(rect.width / width, rect.height / height) * venueZoom;
+        if (!Number.isFinite(scale) || scale <= 0) return;
+        venuePan.x += dx / scale;
+        venuePan.y += dy / scale;
+    }
+    applyVenueCamera();
+}
+
+function finishVenuePan(event) {
+    if (!venuePanDrag || (event?.pointerId !== undefined && event.pointerId !== venuePanDrag.pointerId)) return;
+    const { pointerId, moving } = venuePanDrag;
+    venuePanDrag = null;
+    const canvas = document.getElementById('venue-canvas');
+    canvas.classList.remove('is-panning');
+    if (canvas.hasPointerCapture?.(pointerId)) canvas.releasePointerCapture(pointerId);
+    if (moving) suppressVenueClickUntil = Date.now() + 350;
 }
 
 function renderVenueMap() {
@@ -3649,7 +3703,7 @@ function renderVenueMap() {
         return point.map(n => n.toFixed(1)).join(',');
     }).join(' ');
     const gradients = venueBallGradients('venue-ball');
-    let drawing = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${mapWidth} ${height}" role="group" aria-labelledby="venue-svg-title"><title id="venue-svg-title">Bill Graham Civic Auditorium: ${focused ? floors[0].name : '3D view'}</title><defs>${gradients}</defs>`;
+    let drawing = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${mapWidth} ${height}" role="group" aria-labelledby="venue-svg-title"><title id="venue-svg-title">Bill Graham Civic Auditorium: ${focused ? floors[0].name : '3D view'}</title><defs>${gradients}</defs><g class="venue-map-world">`;
     for (const { level, y, floorStretch, frontStretch, posts, labelTop, labelBottom } of [...layout].reverse()) {
         const count = teams.filter(team => venuePostForTeam(team)?.level === level.id).length;
         const floorPoint = (x, z, bottom = 0) => {
@@ -3715,12 +3769,10 @@ function renderVenueMap() {
         }
         drawing += '</g></g>';
     }
-    drawing += '</svg>';
+    drawing += '</g></svg>';
     document.getElementById('venue-canvas').innerHTML = drawing;
     arrangeVenueLabels(document.getElementById('venue-canvas').querySelector('svg'));
     renderUnassignedVenueTeams();
-    document.getElementById('venue-rotate-left').disabled = venueAngle <= -30;
-    document.getElementById('venue-rotate-right').disabled = venueAngle >= 42;
 }
 
 function highlightVenueTarget(target) {
@@ -3764,9 +3816,15 @@ function initializeVenue() {
         renderVenue();
         document.querySelector(`[data-venue-level="${venueFloor}"]`).focus({ preventScroll: true });
     });
-    document.getElementById('venue-rotate-left').addEventListener('click', () => { venueAngle = Math.max(-30, venueAngle - 12); renderVenueMap(); });
-    document.getElementById('venue-rotate-right').addEventListener('click', () => { venueAngle = Math.min(42, venueAngle + 12); renderVenueMap(); });
-    document.getElementById('venue-reset').addEventListener('click', () => { venueAngle = 18; venueFloor = 'all'; renderVenue(); });
+    document.getElementById('venue-zoom').addEventListener('input', event => setVenueZoom(Number(event.target.value) / 100));
+    document.getElementById('venue-reset').addEventListener('click', () => {
+        finishVenuePan();
+        venueAngle = 18;
+        venueFloor = 'all';
+        venuePan = { x: 0, y: 0 };
+        setVenueZoom(1);
+        renderVenue();
+    });
     document.getElementById('venue-search').addEventListener('input', renderVenueUnits);
     document.getElementById('venue-unit-filter').addEventListener('change', renderVenueUnits);
     document.getElementById('venue-deselect').addEventListener('click', () => {
@@ -3807,6 +3865,31 @@ function initializeVenue() {
         renderVenue();
     });
     const canvas = document.getElementById('venue-canvas');
+    canvas.addEventListener('pointerdown', event => {
+        if (event.button !== 0 || event.isPrimary === false || venuePanDrag || venueDrag || event.target.closest('[data-map-team]') || !canvas.querySelector('svg')) return;
+        venuePanDrag = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, moving: false };
+    });
+    document.addEventListener('pointermove', event => {
+        if (!venuePanDrag || event.pointerId !== venuePanDrag.pointerId) return;
+        if (!venuePanDrag.moving && Math.hypot(event.clientX - venuePanDrag.startX, event.clientY - venuePanDrag.startY) < 6) return;
+        event.preventDefault();
+        if (!venuePanDrag.moving) {
+            hideCallActions();
+            venuePanDrag.moving = true;
+            canvas.setPointerCapture?.(event.pointerId);
+            canvas.classList.add('is-panning');
+        }
+        panVenueMap(event.clientX - venuePanDrag.x, event.clientY - venuePanDrag.y);
+        venuePanDrag.x = event.clientX;
+        venuePanDrag.y = event.clientY;
+    }, { passive: false });
+    document.addEventListener('pointerup', finishVenuePan);
+    document.addEventListener('pointercancel', finishVenuePan);
+    canvas.addEventListener('lostpointercapture', event => {
+        // Touch capture transfers from the touched SVG element to the canvas.
+        if (event.target === canvas) finishVenuePan(event);
+    });
+    window.addEventListener('blur', () => finishVenuePan());
     canvas.addEventListener('dragover', event => {
         const target = event.target.closest('[data-venue-post]');
         if (target) { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; }
@@ -3843,7 +3926,7 @@ function initializeVenue() {
         });
         surface.addEventListener('pointerdown', event => {
             const unit = event.target.closest('[data-map-team]');
-            if (unit && event.button === 0) venueDrag = { id: unit.dataset.mapTeam, pointerId: event.pointerId, x: event.clientX, y: event.clientY, moving: false };
+            if (unit && event.button === 0 && event.isPrimary !== false && !venuePanDrag && !venueDrag) venueDrag = { id: unit.dataset.mapTeam, pointerId: event.pointerId, x: event.clientX, y: event.clientY, moving: false };
         });
     }
     document.addEventListener('pointermove', event => {
@@ -3879,6 +3962,7 @@ function initializeVenue() {
     document.addEventListener('pointercancel', finishVenueDrag);
     document.addEventListener('keydown', event => {
         if (event.key !== 'Escape') return;
+        if (venuePanDrag) { event.preventDefault(); finishVenuePan(); return; }
         if (callActionTeam) { event.preventDefault(); hideCallActions(true); return; }
         if (venueDrag) { suppressVenueClickUntil = Date.now() + 350; finishVenueDrag(); return; }
         if (dispatchModeActive) { event.preventDefault(); exitDispatchMode(); return; }
