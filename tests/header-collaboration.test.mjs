@@ -26,15 +26,21 @@ async function sharedFixture({beforeAction}={}){
     return {h,row,clock,apply,requests,get event(){return event},refresh:async()=>{await h.tick();await settle()},reload:async()=>{const next=await harness(fetcher,{clock,offlineStore:h.offlineStore});await settle();return next}};
 }
 
-test('the compact header holds show context and status; administrative controls retain their original nodes',async()=>{
+test('the compact header holds show context; team and post controls sit beside wheelchair tracking',async()=>{
     const h=await harness(),header=h.document.querySelector('.masthead');
     assert.equal(header.querySelector('h1').textContent,h.training.events[0].name);
     for(const id of ['pacific-time','connection-state','shows-home','event-menu'])assert.ok(header.contains(h.el(id)));
-    for(const id of ['event-year','new-event','team-form','location-form','edit-posts-toggle'])assert.ok(h.el('event-menu').contains(h.el(id)),id);
+    for(const id of ['event-year','new-event'])assert.ok(h.el('event-menu').contains(h.el(id)),id);
+    const setup=h.document.querySelector('.board-setup-menu'),heading=h.el('wheelchair-summary').parentElement;
+    assert.equal(heading.children[heading.children.indexOf(h.el('wheelchair-summary'))+1],setup);
+    assert.equal(h.el('event-menu').contains(setup),false);
+    for(const id of ['team-form','location-form','edit-posts-toggle'])assert.ok(setup.contains(h.el(id)),id);
     assert.equal(h.document.querySelector('.event-strip').hidden,true);
     assert.equal(h.el('workspace-banner').hidden,true);assert.equal(h.el('connection-state').textContent,'Training');
     h.el('newTeamInput').value='NEW-4';await h.el('team-form').fire('submit').done;
     assert.ok(h.training.events[0].board.teams.some(team=>team.name==='NEW-4'));
+    setup.open=true;await setup.fire('keydown',{key:'Escape'}).done;assert.equal(setup.open,false);
+    setup.open=true;await h.click('#wheelchair-summary');assert.equal(setup.open,false);
 });
 
 test('opening a shared event does not flash historical edits or add a routine banner',async()=>{

@@ -117,9 +117,8 @@
     eventSwitch.append(strip.querySelector('.event-picker'), strip.querySelector('.year-filter'));
     eventPanel.prepend(eventSwitch, $('new-event'));
     const boardSetup = document.querySelector('.board-setup-strip');
-    const boardSetupMenu = document.createElement('details'); boardSetupMenu.className = 'event-menu-board-setup';
-    boardSetupMenu.innerHTML = '<summary>Add teams or posts</summary>'; boardSetupMenu.append(boardSetup);
-    eventPanel.insertBefore(boardSetupMenu, $('event-edit-action'));
+    const boardSetupMenu = document.createElement('details'); boardSetupMenu.className = 'board-setup-menu';
+    boardSetupMenu.innerHTML = '<summary>Add teams or posts</summary>';
     const headerDisplay = document.createElement('div'); headerDisplay.className = 'event-menu-display'; headerDisplay.innerHTML = '<span>Display</span>';
     headerDisplay.append(document.querySelector('.masthead .appearance-picker')); eventPanel.append(headerDisplay);
     headerStatus.insertBefore($('connection-state'), headerStatus.firstChild);
@@ -138,6 +137,11 @@
     eventMenu.addEventListener('keydown', event => {
         if (event.key === 'Escape' && eventMenu.open) { event.preventDefault(); event.stopPropagation(); eventMenu.open = false; eventMenu.querySelector('summary').focus(); }
     });
+    boardSetupMenu.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && boardSetupMenu.open) { event.preventDefault(); event.stopPropagation(); boardSetupMenu.open = false; boardSetupMenu.querySelector('summary').focus(); }
+    });
+    boardSetupMenu.addEventListener('toggle', () => { if (boardSetupMenu.open) eventMenu.open = false; });
+    document.addEventListener('click', event => { if (!boardSetupMenu.contains(event.target)) boardSetupMenu.open = false; });
     const banner = document.createElement('div'); banner.className = 'workspace-banner'; banner.id = 'workspace-banner'; banner.setAttribute('role', 'status'); strip.after(banner);
     const dock = document.createElement('section'); dock.id = 'call-dock'; dock.className = 'call-console'; dock.setAttribute('aria-label', 'Call logging');
     dock.innerHTML = `<div class="call-console-toolbar">
@@ -1920,7 +1924,8 @@
     wcSummary.setAttribute('aria-haspopup', 'dialog');
     const wcHeading = document.createElement('div'); wcHeading.className = 'wc-heading-tools';
     const wcTitle = dock.querySelector('.call-console-heading');
-    wcTitle.parentElement.insertBefore(wcHeading, wcTitle); wcHeading.append(wcTitle, wcSummary);
+    boardSetupMenu.append(boardSetup);
+    wcTitle.parentElement.insertBefore(wcHeading, wcTitle); wcHeading.append(wcTitle, wcSummary, boardSetupMenu);
     wcSummary.addEventListener('click', wcHome);
     wcDialog.addEventListener('keydown', event => event.stopPropagation());
     wcDialog.addEventListener('cancel', () => { wcPending = null; wcResumeAfterSetup = null; wcDialogKind = ''; });

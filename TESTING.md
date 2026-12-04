@@ -21,7 +21,7 @@ Run `npm run dev` and open http://localhost:8080.
 
 - Check that entry opens the Shows menu with show name, venue, date, and Dispatch. Filter by preset and custom venues, open a show, and return using Shows. Check top navigation and Log out in shared mode. Create shows using each preset venue and a custom venue.
 - Check the Calls toolbar, Level, and all call columns at your normal laptop width and in fullscreen.
-- Check that the compact header shows the current show, venue, clock, save state, and navigation. Open Event tools to change show or year, create an event, and use Add teams or posts. Check both themes and fullscreen.
+- Check that the compact header shows the current show, venue, clock, save state, and navigation. Open Event tools to change show or year and create an event. Use Add teams or posts beside wheelchair tracking. Check both themes and fullscreen.
 - Edit the event venue from Bill Graham to another venue. The map tab should disappear and fullscreen should keep the board. Restore Bill Graham and confirm the map is available.
 - Create a call, assign a unit, and advance it through arrival at Main Medical. The marker should move to Main Medical. Clear unit should leave blue In clinic care while making the unit available.
 - Activate 911 with no EMS details entered. It should stay in place. Click 911 to show or hide Transport destination, EMS agency, and Responding apparatus/unit directly under the call.
