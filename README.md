@@ -3,7 +3,8 @@
 **Easy RMCAD** is an offline-first computer-aided dispatch (CAD) system designed for event medical operations. Built for the chaos of event medicine, it makes dispatchers' lives easier by helping them manage calls, track units, document incidents, and collaborate in real time—all from a shared workspace that keeps working even without an internet connection.
 
 [Training demo](https://charlotteshixiaoyi.github.io/easy-rmcad/) · [Run locally](#run-locally) · [Access and API](ACCESS.md) · [Testing](TESTING.md)
-<img width="1509" height="922" alt="Screenshot 2026-12-03 at 10 54 17 PM" src="https://github.com/user-attachments/assets/bebbf2aa-cac0-4270-b0e3-b8a49258e18a" />
+
+<img width="1505" height="931" alt="Screenshot 2026-12-03 at 10 55 02 PM" src="https://github.com/user-attachments/assets/8fc610d3-e3da-4dcb-84b6-81490bdcdd8d" />
 
 ## Highlights
 
