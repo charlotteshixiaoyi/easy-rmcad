@@ -1958,6 +1958,108 @@ select option { background: var(--surface); color: var(--ink); }
 .collaborative-caret-mirror { box-sizing: border-box; position: absolute; top: 0; left: 0; visibility: hidden; pointer-events: none; overflow: hidden; overflow-wrap: break-word; }
 .has-collaborative-editor .shared-editor-badge { display: none; }
 #connection-state[data-live="true"][data-state="synced"]::before { content: ''; display: inline-block; width: 5px; height: 5px; margin-right: 5px; border-radius: 50%; background: currentColor; vertical-align: 1px; }
+
+/* Compact wheelchair controls use the existing display tokens. */
+.wc-summary { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; min-height: 34px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 5px; background: transparent; color: var(--muted); font-size: .875rem; cursor: pointer; }
+.wc-summary:hover, .wc-summary:focus-visible { border-color: var(--teal); background: var(--soft-surface); }
+.wc-summary > span { white-space: nowrap; }
+.wc-summary .wc-caption { color: var(--ink); font-weight: 500; }
+.wc-summary b { color: var(--ink); font-variant-numeric: tabular-nums; font-weight: 600; }
+.wc-summary [data-empty="true"] b { color: var(--warning-text); }
+.wc-summary.wc-needs-setup { color: var(--danger-text); border-color: var(--danger-text); background: var(--danger-soft); font-weight: 600; }
+.wc-summary.wc-needs-setup:hover { background: var(--danger-soft); border-color: var(--danger-text); }
+.wc-attention { color: var(--warning-text); }
+.wc-dialog .wc-chair-link { margin: 0; padding: 0; border: 0; background: transparent; color: var(--ink); font-size: .9375rem; font-weight: 600; text-align: left; }
+.wc-chair-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.wc-heading-tools { display: flex; align-items: center; gap: 16px; min-width: 0; flex-wrap: wrap; }
+.wc-team-has-chair { position: relative; }
+.has-workspace .assigned-team-identifier.wc-team-has-chair { padding-right: 22px; }
+.wc-team-badge { position: absolute; top: 3px; right: 3px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 3px; color: var(--ink); background: var(--surface); pointer-events: none; }
+.wc-team-badge svg { width: 13px; height: 13px; }
+.venue-unit .wc-team-badge, .team-badge .wc-team-badge { top: 5px; right: 5px; }
+.venue-unit.wc-team-has-chair .venue-unit-name { padding-right: 18px; }
+.wc-resource-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--muted); font-size: .875rem; }
+.wc-resource-note > span { display: inline-flex; gap: 7px; align-items: center; }
+.wc-resource-note svg { width: 16px; height: 16px; }
+.wc-resource-note button { min-height: 30px; }
+.wc-dialog { width: min(460px, calc(100vw - 24px)); max-height: min(90dvh, 760px); margin: auto; padding: 24px; overflow: auto; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--ink); box-shadow: 0 20px 80px #0005; font: inherit; }
+.wc-dialog::backdrop { background: #07101cb3; }
+.wc-dialog * { box-sizing: border-box; }
+.wc-dialog h2 { margin: 0; font-size: 1.25rem; font-weight: 600; }
+.wc-dialog h3 { margin: 0 0 10px; font-size: .9375rem; font-weight: 600; }
+.wc-dialog p { margin: 10px 0 18px; color: var(--muted); font-size: .9375rem; line-height: 1.5; }
+.wc-dialog-heading { display: flex; align-items: start; justify-content: space-between; gap: 16px; }
+.wc-dialog-close { flex: 0 0 auto; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: 1.5rem; cursor: pointer; }
+.wc-dialog-section { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
+.wc-dialog-footer { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 22px; }
+.wc-dialog button { font: inherit; font-size: .875rem; cursor: pointer; }
+.wc-dialog button:disabled { opacity: .45; cursor: default; }
+.wc-dialog :is(input,select) { font: inherit; min-height: 40px; color: var(--ink); background-color: var(--surface); border: 1px solid var(--line-strong); border-radius: 4px; padding: 7px 10px; }
+.wc-dialog select { width: 100%; margin-top: 8px; }
+.wc-dialog label { color: var(--muted); font-size: .875rem; }
+.wc-modal-counts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 20px 0; }
+.wc-modal-counts strong { display: block; color: var(--ink); font-size: 1.75rem; line-height: 1.2; font-weight: 500; font-variant-numeric: tabular-nums; }
+.wc-modal-counts span { color: var(--muted); font-size: .875rem; }
+.wc-modal-counts .wc-empty { color: var(--warning-text); }
+.wc-in-use-list { border-top: 1px solid var(--line); }
+.wc-in-use { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+.wc-in-use:first-child { border-top: 0; }
+.wc-in-use > div { min-width: 0; }
+.wc-in-use > button { flex: 0 0 auto; min-height: 34px; padding: 6px 10px; }
+.wc-in-use strong { font-size: .9375rem; font-weight: 600; }
+.wc-in-use small { display: block; margin: 4px 0 0; color: var(--muted); font-size: .875rem; line-height: 1.4; }
+.wc-dialog .wc-empty-list { margin: 14px 0; font-size: .875rem; }
+.wc-manager-actions { display: flex; align-items: center; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
+.wc-manager-actions > button { min-height: 36px; padding: 6px 10px; }
+.wc-more { position: relative; margin-left: auto; }
+.wc-dialog .wc-more > summary { display: block; padding: 8px 6px; list-style: none; color: var(--muted); }
+.wc-more > summary::-webkit-details-marker { display: none; }
+.wc-more-menu { position: absolute; z-index: 2; right: 0; bottom: calc(100% + 6px); min-width: 150px; padding: 4px; border: 1px solid var(--line-strong); border-radius: 5px; background: var(--surface); box-shadow: 0 4px 16px #0003; }
+.wc-more-menu button { display: block; width: 100%; min-height: 36px; padding: 8px 10px; border: 0; background: transparent; color: var(--ink); text-align: left; white-space: nowrap; }
+.wc-more-menu button:hover { background: var(--soft-surface); }
+.wc-move-options { display: grid; gap: 10px; margin-top: 20px; }
+.wc-move-options > button { padding: 12px; text-align: left; }
+.wc-move-options strong { display: block; font-size: .9375rem; font-weight: 500; }
+.wc-move-options small { display: block; margin-top: 4px; color: var(--muted); font-size: .875rem; }
+.wc-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wc-actions button { padding: 7px 10px; min-height: 36px; }
+.wc-choice-list { display: grid; gap: 8px; margin: 18px 0; }
+.wc-choice { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 5px; cursor: pointer; }
+.wc-choice:has(input:checked) { border-color: var(--teal); background: var(--accent-soft); }
+.wc-dialog .wc-choice input { flex: 0 0 auto; width: 16px; min-height: 16px; height: 16px; margin: 0; padding: 0; accent-color: var(--teal); }
+.wc-choice span { flex: 1; color: var(--ink); font-size: .9375rem; }
+.wc-choice em { color: var(--muted); font-size: .875rem; font-style: normal; }
+.wc-choice:has(input:disabled) { opacity: .5; cursor: default; }
+.wc-source { margin: 12px 0 0; padding: 14px; border: 0; border-radius: 5px; background: var(--soft-surface); }
+.wc-source legend { padding: 0 0 8px; font-size: .875rem; color: var(--muted); }
+.wc-source .wc-choice { background: var(--surface); }
+.wc-attached { padding: 12px; border-radius: 5px; background: var(--soft-surface); color: var(--ink); font-size: .9375rem; }
+.wc-dialog .wc-muted { color: var(--muted); font-size: .875rem; }
+.wc-dialog .wc-error { margin: 12px 0; color: var(--danger-text); font-size: .875rem; }
+.wc-dialog details { color: var(--muted); font-size: .875rem; }
+.wc-dialog summary { cursor: pointer; padding-block: 6px; }
+.wc-setup { display: flex; align-items: end; gap: 12px; margin-top: 12px; }
+.wc-setup label { flex: 1; }
+.wc-setup input { display: block; width: 100%; margin-top: 6px; }
+.wc-history { padding: 0; margin: 12px 0 0; list-style: none; }
+.wc-history li { padding: 7px 0; line-height: 1.4; font-size: .875rem; }
+.wc-history time { display: block; color: var(--muted); font-size: .8125rem; }
+.wc-map-badge { pointer-events: none; }
+.wc-map-badge circle { fill: var(--surface); stroke: var(--ink); stroke-width: .8; }
+.wc-map-badge path, .wc-map-badge .wc-icon-wheel { fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.venue-canvas .wc-location-badge { pointer-events: all; cursor: pointer; overflow: visible; }
+.wc-location-badge > rect { fill: var(--surface); stroke: var(--line-strong); stroke-width: .6; }
+.wc-location-badge .wc-stock-value { fill: var(--ink); font-family: inherit; font-size: 12px; font-weight: 600; }
+.wc-location-badge:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.wc-stock-pill { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; gap: 4px; min-width: 34px; min-height: 28px; margin-left: 6px; padding: 3px 5px; border: 1px solid var(--line); border-radius: 3px; background: transparent; color: var(--muted); cursor: pointer; }
+.wc-stock-pill svg { width: 15px; height: 15px; }
+.wc-stock-pill b { font-size: .875rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.wc-stock-pill:hover { color: var(--ink); border-color: var(--teal); }
+@media (max-width: 800px) {
+    .wc-heading-tools { gap: 8px; }
+    .wc-summary { gap: 4px 10px; font-size: .8125rem; }
+    .wc-dialog { padding: 20px; }
+}
     </style>
 <!-- Third-party licenses
 yjs
@@ -4190,10 +4292,236 @@ ${n.toString()}`)},kr=class{constructor(t){this.patterns=[],this.$state=t}if(t,n
 
     </script>
     <script>
+(function (root, factory) {
+    const api = factory();
+    if (typeof module === 'object' && module.exports) module.exports = api;
+    else root.DispatchWheelchairs = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+    const copy = value => JSON.parse(JSON.stringify(value));
+    const statuses = ['available', 'in-use', 'needs-return', 'unavailable'];
+    const placeName = place => ({ clinic: 'Clinic', table: 'Table service', scene: 'On scene', transport: 'Transporting', discharge: 'Clinic discharge' }[place] || place);
+    const counts = state => ({ clinic: state.chairs.filter(c => c.status === 'available' && c.location === 'clinic').length, table: state.chairs.filter(c => c.status === 'available' && c.location === 'table').length, busy: state.chairs.filter(c => c.status === 'in-use').length, total: state.chairs.length });
+    const exceptions = state => ({ pending: state.chairs.filter(c => c.status === 'needs-return').length, unavailable: state.chairs.filter(c => c.status === 'unavailable').length });
+    function validate(state) {
+        if (!state || !Array.isArray(state.chairs) || state.chairs.length > 100) throw Error('Invalid wheelchair inventory.');
+        const ids = new Set();
+        for (const c of state.chairs) {
+            if (!c || typeof c.id !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(c.id) || ids.has(c.id) || !statuses.includes(c.status) || typeof c.location !== 'string' || c.location.length > 120 || !Number.isSafeInteger(c.version) || c.version < 0) throw Error('Invalid wheelchair record.');
+            if (c.status === 'available' && !['clinic', 'table'].includes(c.location)) throw Error('An available chair needs a confirmed location.');
+            if (c.status !== 'in-use' && c.callId) throw Error('A free chair cannot remain attached to a call.');
+            if (c.status === 'in-use' && !c.callId && c.purpose !== 'discharge') throw Error('An occupied chair needs a call or discharge use.');
+            ids.add(c.id);
+        }
+        const n = counts(state), x = exceptions(state);
+        if (n.clinic + n.table + n.busy + x.pending + x.unavailable !== n.total) throw Error('Wheelchair inventory is inconsistent.');
+        if (!Array.isArray(state.history) || !Array.isArray(state.requests) || state.history.length > 50 || state.requests.length > 128 || state.requests.some(id => typeof id !== 'string' || id.length > 100) || state.history.some(entry => !entry || typeof entry.message !== 'string' || !Number.isFinite(entry.at))) throw Error('Invalid wheelchair history.');
+        return state;
+    }
+    function normalize(input) {
+        if (!input) return create(0, 0);
+        const state = copy(input); state.revision = Number.isSafeInteger(state.revision) ? state.revision : 0;
+        state.history ||= []; state.requests ||= [];
+        for (const c of state.chairs || []) c.version ||= 0;
+        return validate(state);
+    }
+    function record(state, message) {
+        state.revision = (state.revision || 0) + 1; state.history.unshift({ message, at: Date.now() }); state.history = state.history.slice(0, 50); validate(state);
+    }
+    function create(clinic = 2, table = 2) {
+        if (![clinic, table].every(n => Number.isInteger(n) && n >= 0 && n <= 50)) throw Error('Enter a whole number from 0 to 50.');
+        return { revision: 0, requests: [], chairs: ['clinic', 'table'].flatMap((location, index) => Array.from({ length: [clinic, table][index] }, (_, i) => ({ id: `${location}-${i + 1}`, version: 0, location, status: 'available', callId: null, teamId: null, purpose: null, taskId: null, destination: null }))), history: [] };
+    }
+    const allForCall = (state, callId) => callId ? state.chairs.filter(c => c.status === 'in-use' && c.callId === callId) : [];
+    const forCall = (state, callId) => allForCall(state, callId)[0];
+    const transportChairs = (state, callId, teamId) => {
+        const attached = allForCall(state, callId).filter(c => c.purpose === 'response');
+        const own = attached.filter(c => c.teamId === teamId);
+        return own.length ? own : attached.filter(c => !['transport', 'clinic'].includes(c.location)).slice(0, 1);
+    };
+    function attach(state, { callId, teamId, source, taskId = null, purpose = 'response', additional = false, chairId }) {
+        if (!additional && callId) { const existing = allForCall(state, callId).find(c => c.teamId === teamId) || forCall(state, callId); if (existing) return existing; }
+        const c = chairId ? state.chairs.find(c => c.id === chairId && ['available', 'needs-return'].includes(c.status)) : state.chairs.find(c => c.status === 'available' && c.location === source);
+        if (!c) throw Error(`No wheelchair is available at ${placeName(source || 'that location').toLowerCase()}.`);
+        Object.assign(c, { source: c.location, status: 'in-use', location: purpose === 'discharge' ? 'discharge' : 'scene', callId: callId || null, lastCallId: null, teamId: teamId || null, lastTeamId: null, purpose, taskId, destination: null, reason: null, version: c.version + 1 });
+        record(state, purpose === 'discharge' ? 'Clinic wheelchair taken for discharge.' : `Wheelchair attached from ${placeName(c.source).toLowerCase()}.`); return c;
+    }
+    function transport(state, options) {
+        let chairs = options.chairId ? allForCall(state, options.callId).filter(c => c.id === options.chairId) : transportChairs(state, options.callId, options.teamId);
+        if (!chairs.length) {
+            if (allForCall(state, options.callId).length && !options.additional) throw Error('This call’s chairs are with another transport. Add another wheelchair explicitly.');
+            chairs = [attach(state, options)];
+        }
+        for (const c of chairs) Object.assign(c, { teamId: options.teamId, location: 'transport', purpose: 'response', destination: options.destination || 'Main Medical', version: c.version + 1 });
+        record(state, 'Wheelchair travelling with the transporting team.'); return chairs[0];
+    }
+    function arrive(state, callId, teamId, destination = 'Main Medical') {
+        const chairs = allForCall(state, callId).filter(c => c.teamId === teamId && c.purpose === 'response'); if (!chairs.length) return;
+        for (const c of chairs) { c.location = /^(main\s*(medical|clinic)|clinic)(?:\s*[:(].*)?$/i.test(destination) ? 'clinic' : destination; c.version++; }
+        record(state, 'Wheelchair transport arrived and remains in use.');
+    }
+    function chair(state, id, expectedVersion) {
+        const c = state.chairs.find(item => item.id === id); if (!c) throw Error('This wheelchair is no longer available.');
+        if (expectedVersion !== undefined && c.version !== expectedVersion) throw Error('This wheelchair changed. Reopen its details and try again.'); return c;
+    }
+    function returnChair(state, chairId, location, expectedVersion) {
+        if (!['clinic', 'table'].includes(location)) throw Error('Choose clinic or table service.');
+        const c = chair(state, chairId, expectedVersion);
+        if (!['in-use', 'needs-return'].includes(c.status)) throw Error(c.status === 'unavailable' ? 'Restore this wheelchair before making it available.' : 'This wheelchair has already been returned.');
+        Object.assign(c, { status: 'available', location, callId: null, lastCallId: null, teamId: null, lastTeamId: null, purpose: null, taskId: null, destination: null, reason: null, version: c.version + 1 }); record(state, `Wheelchair available at ${placeName(location).toLowerCase()}.`);
+    }
+    function releaseChair(state, chairId, reason = 'Wheelchair no longer needed') {
+        const c = chair(state, chairId); if (c.status !== 'in-use') return;
+        Object.assign(c, { status: 'needs-return', lastCallId: c.callId, callId: null, purpose: null, reason, version: c.version + 1 }); record(state, reason + '; return location not confirmed.');
+    }
+    function releaseCall(state, callId, reason) { for (const c of allForCall(state, callId)) releaseChair(state, c.id, reason); }
+    function clearTeam(state, callId, teamId, disposition = 'patient') {
+        let returned = false;
+        for (const c of allForCall(state, callId).filter(c => c.teamId === teamId && c.purpose === 'response')) {
+            if (c.location === 'clinic' || ['clinic', 'table'].includes(disposition)) { returnChair(state, c.id, c.location === 'clinic' ? 'clinic' : disposition); returned = true; }
+            else if (disposition === 'later') releaseChair(state, c.id, 'Team cleared; wheelchair needs return');
+            else { c.teamId = null; c.version++; record(state, 'Team cleared; wheelchair remains with the patient.'); }
+        }
+        return returned;
+    }
+    function handoff(state, chairId, teamId, expectedVersion) {
+        const c = chair(state, chairId, expectedVersion);
+        if (!['in-use', 'needs-return'].includes(c.status)) throw Error('Only an attached chair or a chair awaiting return can be handed off.');
+        if (c.teamId === teamId) return; c.teamId = teamId; c.version++; record(state, 'Wheelchair handed to another team.');
+    }
+    function completeDelivery(state, taskId, receivingTeamId) {
+        for (const c of state.chairs.filter(c => c.status === 'in-use' && c.taskId === taskId)) {
+            c.taskId = null; if (c.location === 'scene') c.teamId = receivingTeamId || null;
+            c.version++; record(state, 'Wheelchair delivery completed; chair remains attached to the patient.');
+        }
+    }
+    function unavailable(state, chairId, reason, expectedVersion) {
+        if (!['Missing', 'Broken', 'Cleaning', 'Other'].includes(reason)) throw Error('Choose why the wheelchair is unavailable.');
+        const c = chair(state, chairId, expectedVersion); if (c.status === 'unavailable') throw Error('This wheelchair is already unavailable.');
+        Object.assign(c, { status: 'unavailable', lastCallId: c.callId || c.lastCallId, callId: null, lastTeamId: c.teamId, teamId: null, purpose: null, reason, taskId: null, version: c.version + 1 }); record(state, 'Wheelchair unavailable: ' + reason + '.');
+    }
+    function restore(state, chairId, location, expectedVersion) {
+        const c = chair(state, chairId, expectedVersion); if (c.status !== 'unavailable' || !['clinic', 'table'].includes(location)) throw Error('Choose the location of this restored wheelchair.');
+        Object.assign(c, { status: 'available', location, callId: null, lastCallId: null, teamId: null, lastTeamId: null, reason: null, taskId: null, purpose: null, version: c.version + 1 }); record(state, 'Wheelchair restored at ' + placeName(location).toLowerCase() + '.');
+    }
+    function move(state, source, destination) {
+        if (!['clinic', 'table'].includes(source) || !['clinic', 'table'].includes(destination) || source === destination) throw Error('Choose two different locations.');
+        const c = state.chairs.find(c => c.status === 'available' && c.location === source); if (!c) throw Error(`No wheelchair is available at ${placeName(source).toLowerCase()}.`);
+        c.location = destination; c.version++; record(state, `One wheelchair moved from ${placeName(source).toLowerCase()} to ${placeName(destination).toLowerCase()}.`);
+    }
+    return { copy, counts, exceptions, validate, normalize, create, forCall, allForCall, transportChairs, attach, transport, arrive, chair, returnChair, releaseChair, releaseCall, clearTeam, handoff, completeDelivery, unavailable, restore, move, placeName };
+});
+
+    </script>
+    <script>
+(function (root, factory) {
+    const api = factory();
+    if (typeof module === 'object' && module.exports) module.exports = api;
+    else root.DispatchWheelchairRules = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+    function install(Core, W) {
+        function applyOperation(original, operation, context) {
+            context = { ...context, role: context?.role || 'dispatcher' };
+            if (!original || original.schemaVersion !== 1 || !Array.isArray(original.calls)) throw Error('Invalid event.');
+            if (!Number.isSafeInteger(context.now) || context.now <= 0 || !context.actor) throw Error('Invalid action context.');
+            if (!operation || typeof operation.type !== 'string') throw Error('Invalid action.');
+            if (operation.wheelchairRequestId != null && (typeof operation.wheelchairRequestId !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(operation.wheelchairRequestId))) throw Error('Invalid wheelchair request identifier.');
+            if (!['supervisor', 'dispatcher'].includes(context.role)) throw Error('This account has view-only access.');
+            let state = W.normalize(original.wheelchairInventory);
+            const requestId = operation.wheelchairRequestId;
+            if (requestId && state.requests.includes(requestId)) return { event: Core.clone(original), audit: { at: context.now, actor: context.actor, role: context.role, type: 'wheelchair.duplicate', message: 'Previously completed action', revision: original.revision } };
+            const custom = operation.type.startsWith('wheelchair.');
+            let result;
+            if (custom) {
+                if (!['supervisor', 'dispatcher'].includes(context.role)) throw Error('This account has view-only access.');
+                if (original.status !== 'open' && !['wheelchair.return','wheelchair.restore','wheelchair.move','wheelchair.unavailable','wheelchair.handoff','wheelchair.release'].includes(operation.type)) throw Error('Reopen the show before changing wheelchair inventory.');
+                result = { event: Core.clone(original), audit: { at: context.now, actor: context.actor, role: context.role, type: operation.type, callId: operation.data?.callId || null, message: 'Updated wheelchair inventory', revision: original.revision + 1 } };
+                result.event.revision++; result.event.updatedAt = context.now;
+            } else result = Core.applyOperation(original, operation, context);
+            const data = operation.data || {}, call = result.event.calls.find(c => c.id === operation.callId || c.id === data.callId);
+            const before = original.calls.find(c => c.id === operation.callId), teamId = data.teamId || (before && Core.assigned(before)[0]?.teamId);
+            const validTeam = id => { if (!result.event.board.teams.some(t => t.id === id)) throw Error('Choose a team from this show.'); };
+            const validCall = () => { if (!call || !Core.active(call)) throw Error('Choose an open call.'); };
+            const completeTask = c => {
+                const linked = result.event.calls.find(item => item.id === (c.callId || c.lastCallId));
+                if (!c.taskId || !linked?.resourceTasks.some(t => t.id === c.taskId && t.completedAt === null) || !Core.active(linked)) return;
+                result.event = Core.applyOperation(result.event, { type: 'call.resource.complete', callId: linked.id, data: { taskId: c.taskId } }, context).event;
+            };
+            if (custom) {
+                if (operation.type === 'wheelchair.setup') {
+                    if (state.chairs.some(c => c.status !== 'available')) throw Error('Resolve chairs in use, awaiting return, or unavailable before changing the total.');
+                    const next = W.create(Number(data.clinic), Number(data.table)); next.history = state.history; next.requests = state.requests; next.revision = state.revision + 1;
+                    next.history.unshift({ at: context.now, message: `Starting count: ${data.clinic} clinic, ${data.table} table service.` }); next.history = next.history.slice(0, 50); state = next;
+                } else if (operation.type === 'wheelchair.attach') {
+                    validCall(); validTeam(data.teamId); const added = W.attach(state, { ...data, additional: data.additional === true });
+                    if (Core.assigned(call).find(a => a.teamId === data.teamId)?.stage === 'transporting') W.transport(state, { callId: call.id, teamId: data.teamId, chairId: added.id, destination: Core.effectiveDestination(call) });
+                } else if (operation.type === 'wheelchair.transportMode') {
+                    validCall(); const assignment = Core.assigned(call).find(a => a.teamId === data.teamId);
+                    if (!assignment || !['onscene','transporting'].includes(assignment.stage) || !['wheelchair','walking','gurney'].includes(data.transportMode)) throw Error('Choose a team on scene or transporting.');
+                    if (data.transportMode === 'wheelchair') W.transport(state, { callId: call.id, teamId: data.teamId, source: data.wheelchairSource, chairId: data.wheelchairChairId, destination: Core.effectiveDestination(call) });
+                    else for (const c of W.transportChairs(state, call.id, data.teamId)) W.releaseChair(state, c.id, 'Transport changed to ' + data.transportMode);
+                    assignment.transportMode = data.transportMode;
+                }
+                else if (operation.type === 'wheelchair.discharge') {
+                    if (data.callId && (!call || !Core.active(call))) throw Error('Choose an open clinic call.');
+                    W.attach(state, { callId: data.callId || null, teamId: null, source: 'clinic', purpose: 'discharge', additional: true });
+                } else if (operation.type === 'wheelchair.move') W.move(state, data.source, data.destination);
+                else if (operation.type === 'wheelchair.return') { const c = W.chair(state, data.chairId, data.expectedVersion); completeTask(c); W.returnChair(state, c.id, data.location, data.expectedVersion); }
+                else if (operation.type === 'wheelchair.release') { const c = W.chair(state, data.chairId, data.expectedVersion); completeTask(c); W.releaseChair(state, c.id, 'Wheelchair request cancelled'); }
+                else if (operation.type === 'wheelchair.handoff') { validTeam(data.teamId); const c = W.chair(state, data.chairId, data.expectedVersion); completeTask(c); c.taskId = null; W.handoff(state, c.id, data.teamId, data.expectedVersion); }
+                else if (operation.type === 'wheelchair.unavailable') { const c = W.chair(state, data.chairId, data.expectedVersion); completeTask(c); W.unavailable(state, c.id, data.reason, data.expectedVersion); }
+                else if (operation.type === 'wheelchair.restore') W.restore(state, data.chairId, data.location, data.expectedVersion);
+                else throw Error('Unknown wheelchair action.');
+            } else if (operation.type === 'call.resource.add' && String(data.resource).toLowerCase() === 'wheelchair') {
+                if (W.counts(state).total === 0) throw Error('Set up wheelchair tracking first.');
+                W.attach(state, { callId: call.id, teamId: data.teamId, source: data.wheelchairSource || (W.counts(state).table ? 'table' : 'clinic'), chairId: data.wheelchairChairId, taskId: operation.taskId || context.newId });
+            } else if (['call.progress', 'call.correctStage'].includes(operation.type)) {
+                if (data.stage === 'transporting' && data.transportMode) {
+                    if (data.transportMode === 'wheelchair') W.transport(state, { callId: call.id, teamId, source: data.wheelchairSource, chairId: data.wheelchairChairId, destination: Core.effectiveDestination(call) });
+                    else for (const c of W.transportChairs(state, call.id, teamId)) W.releaseChair(state, c.id, 'Transport changed to ' + data.transportMode);
+                    const assignment = Core.assigned(call).find(a => a.teamId === teamId); if (assignment) assignment.transportMode = data.transportMode;
+                }
+                if (data.stage === 'arrived') for (const id of (data.teamId ? [data.teamId] : Core.assigned(call).map(a => a.teamId))) W.arrive(state, call.id, id, call.assignments.find(a => a.teamId === id)?.destination || Core.effectiveDestination(call));
+            } else if (operation.type === 'call.release') {
+                for (const c of W.allForCall(state, call.id).filter(c => c.teamId === teamId && c.purpose === 'response')) {
+                    if (c.location === 'clinic' || ['clinic','table'].includes(data.wheelchairDisposition)) completeTask(c);
+                }
+                W.clearTeam(state, call.id, teamId, data.wheelchairDisposition || 'patient');
+            }
+            else if (['call.cancel', 'call.close'].includes(operation.type)) W.releaseCall(state, call.id, operation.type === 'call.cancel' ? 'Call cancelled' : 'Call closed');
+            else if (operation.type === 'call.resource.complete') W.completeDelivery(state, data.taskId, Core.assigned(call)[0]?.teamId);
+            for (const c of state.chairs) if (c.teamId && !result.event.board.teams.some(t => t.id === c.teamId)) { c.lastTeamId = c.teamId; c.teamId = null; c.version++; }
+            if (requestId && (custom || state.revision !== (original.wheelchairInventory?.revision || 0))) state.requests = [...state.requests, requestId].slice(-128);
+            result.event.wheelchairInventory = W.validate(state); result.audit.revision = result.event.revision;
+            if (custom) result.audit.message = state.history[0]?.message || 'Updated wheelchair inventory';
+            return result;
+        }
+        function affectsWheelchairs(event, operation) {
+            if (!event || !operation) return false;
+            if (operation.type.startsWith('wheelchair.')) return true;
+            const data = operation.data || {}, state = W.normalize(event.wheelchairInventory);
+            if (operation.type === 'call.resource.add' && String(data.resource).toLowerCase() === 'wheelchair') return true;
+            if (operation.type === 'call.resource.complete') return state.chairs.some(c => c.taskId === data.taskId && c.status === 'in-use');
+            const chairs = W.allForCall(state, operation.callId);
+            if (['call.cancel','call.close'].includes(operation.type)) return chairs.length > 0;
+            if (['call.progress','call.correctStage'].includes(operation.type)) return data.transportMode === 'wheelchair' || chairs.some(c => !data.teamId || c.teamId === data.teamId || data.stage === 'transporting');
+            if (operation.type === 'call.release') return chairs.some(c => c.teamId === data.teamId);
+            return false;
+        }
+        return { ...Core, applyOperation, affectsWheelchairs,
+            validateBackup: input => { const value = Core.validateBackup(input); for (const event of value.events) event.wheelchairInventory = W.normalize(event.wheelchairInventory); return value; },
+            createEvent: (...args) => ({ ...Core.createEvent(...args), wheelchairInventory: W.create(0, 0) }),
+            normalizeEvent: input => ({ ...Core.normalizeEvent(input), wheelchairInventory: W.normalize(input.wheelchairInventory) })
+        };
+    }
+    return { install };
+});
+
+    </script>
+    <script>
 /* Shared dispatch rules. Runs in the browser and in the Node server. */
 (function (root, factory) {
-    if (typeof module === 'object' && module.exports) module.exports = factory(require('./note-crdt.js'), require('./shared-fields.js'));
-    else root.DispatchCore = factory(root.DispatchNotes, root.DispatchFields);
+    if (typeof module === 'object' && module.exports) module.exports = require('./wheelchair-dispatch.js').install(factory(require('./note-crdt.js'), require('./shared-fields.js')), require('./wheelchair-model.js'));
+    else root.DispatchCore = root.DispatchWheelchairRules.install(factory(root.DispatchNotes, root.DispatchFields), root.DispatchWheelchairs);
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (Notes, Fields) {
     'use strict';
     const REPORTERS = ['Unknown', 'Bystander', 'Friend / Family', 'GSR / Usher', 'Law Enforcement', 'OTHER', 'Security', 'Self', 'Staff (Other)', 'Rockmed'];
@@ -4671,8 +4999,17 @@ ${n.toString()}`)},kr=class{constructor(t){this.patterns=[],this.$state=t}if(t,n
     'use strict';
     const copy = C.clone, id = () => globalThis.crypto.randomUUID();
     const at = (object, path) => path.split('.').reduce((value, key) => value?.[key], object);
-    const groups = operation => operation.type === 'call.collaborate' ? operation.data.fields.map(field=>'field:'+operation.callId+':'+field.path) : operation.callId ? ['call:' + operation.callId] : operation.type === 'notes.update' ? ['notes'] : operation.type === 'board.patch' ? operation.data.fields.map(field => field.path.slice(0, 2).join(':')) : [operation.type];
+    const baseGroups = operation => operation.type === 'call.collaborate' ? operation.data.fields.map(field=>'field:'+operation.callId+':'+field.path) : operation.callId ? ['call:' + operation.callId] : operation.type === 'notes.update' ? ['notes'] : operation.type === 'board.patch' ? operation.data.fields.map(field => field.path.slice(0, 2).join(':')) : [operation.type];
+    const groups = (operation, event) => {
+        const keys = baseGroups(operation);
+        if (operation.type.startsWith('wheelchair.') || C.affectsWheelchairs(event, operation)) keys.push('wheelchairs');
+        return keys;
+    };
     function signature(event, operation) {
+        const base = baseSignature(event, operation);
+        return C.affectsWheelchairs(event, operation) ? JSON.stringify([base, event.wheelchairInventory?.revision || 0, event.status]) : base;
+    }
+    function baseSignature(event, operation) {
         if (['notes.update','board.patch','call.collaborate'].includes(operation.type)) return null;
         if (operation.type === 'call.create') return event.status;
         const call = event.calls.find(c => c.id === operation.callId);
@@ -4729,7 +5066,7 @@ ${n.toString()}`)},kr=class{constructor(t){this.patterns=[],this.$state=t}if(t,n
     function project(state, user) {
         let event = copy(state.confirmed), audit = copy(state.audit || []); const blocked = new Set();
         for (const entry of state.queue) {
-            const keys = groups(entry.operation);
+            const keys = groups(entry.operation, event);
             if (entry.status === 'conflict') { keys.forEach(key => blocked.add(key)); continue; }
             if (keys.some(key => blocked.has(key)) || entry.operation.type === 'event.create') continue;
             try {
@@ -4831,7 +5168,7 @@ ${n.toString()}`)},kr=class{constructor(t){this.patterns=[],this.$state=t}if(t,n
                 if(delta.revision<=state.confirmed.revision){accepted=true;return;}
                 if(delta.baseRevision!==state.confirmed.revision)return;
                 const event=state.confirmed;
-                Object.assign(event,copy(delta.meta||{}),{revision:delta.revision});if(delta.board)event.board=copy(delta.board);
+                Object.assign(event,copy(delta.meta||{}),{revision:delta.revision});if(delta.board)event.board=copy(delta.board);if(delta.wheelchairInventory)event.wheelchairInventory=copy(delta.wheelchairInventory);
                 for(const call of delta.calls||[]){const index=event.calls.findIndex(item=>item.id===call.id);if(index<0)event.calls.push(copy(call));else event.calls[index]=copy(call);}
                 const known=new Set((state.audit||[]).map(entry=>entry.id||entry.requestId));
                 for(const entry of delta.audit||[])if(!known.has(entry.id||entry.requestId))state.audit.push(copy(entry));
@@ -4885,7 +5222,7 @@ ${n.toString()}`)},kr=class{constructor(t){this.patterns=[],this.$state=t}if(t,n
             const blocked = new Set(); let attempts = 0;
             while (attempts++ < 100) {
                 await this.reload(); blocked.clear();
-                const entry = this.state.queue.find(item => { const keys = groups(item.operation); if (item.status === 'conflict') { keys.forEach(key => blocked.add(key)); return false; }if(item.operation.callId&&item.operation.type!=='call.create'&&!this.state.confirmed.calls.some(call=>call.id===item.operation.callId)&&this.state.queue.some(entry=>entry.operation.type==='call.create'&&entry.operation.callId===item.operation.callId))return false;return !keys.some(key => blocked.has(key)); });
+                const entry = this.state.queue.find(item => { const keys = groups(item.operation, this.state.confirmed); if (item.status === 'conflict') { keys.forEach(key => blocked.add(key)); return false; }if(item.operation.callId&&item.operation.type!=='call.create'&&!this.state.confirmed.calls.some(call=>call.id===item.operation.callId)&&this.state.queue.some(entry=>entry.operation.type==='call.create'&&entry.operation.callId===item.operation.callId))return false;return !keys.some(key => blocked.has(key)); });
                 if (!entry) { this.status = this.state.queue.some(item => item.status === 'conflict') ? 'review' : 'synced'; this.emit(); return; }
                 // Persist the exact request before sending, so a lost response can be retried after reload.
                 await this.change(state => { const own = state.queue.find(item => item.requestId === entry.requestId); if (own && !own.body) own.body = own.operation.type === 'event.create' ? { requestId: own.requestId, id: this.eventId, occurredAt: own.at, ...own.operation.data } : { requestId: own.requestId, revision: state.confirmed.revision, operation: copy(own.operation), occurredAt: own.at }; });
@@ -6382,7 +6719,7 @@ ${n.toString()}`)},kr=class{constructor(t){this.patterns=[],this.$state=t}if(t,n
     function executeOperation(operation) {
         if(operation.callId&&operation.type!=='call.collaborate')operation.editId||=uid();
         if (boardTimer && !['board.replace', 'board.patch', 'notes.update'].includes(operation.type)) void flushBoard();
-        if (readonly() && !(operation.type === 'event.reopen' && current && user?.role === 'supervisor')) { notify('This event is read-only.', true); return Promise.resolve(false); }
+        if (readonly() && !(operation.type === 'event.reopen' && current && user?.role === 'supervisor') && !(operation.type.startsWith('wheelchair.') && screen === 'dispatch' && current && ['dispatcher','supervisor'].includes(user?.role) && !syncView?.accessDenied)) { notify('This event is read-only.', true); return Promise.resolve(false); }
         if (operation.type === 'call.create' && !operation.callId) operation.callId = uid();
         if (operation.type === 'call.resource.add' && !operation.taskId) operation.taskId = uid();
         if (mode === 'shared' && operation.type === 'board.replace') {
@@ -6515,6 +6852,7 @@ ${n.toString()}`)},kr=class{constructor(t){this.patterns=[],this.$state=t}if(t,n
         const entries = [{ id: uid(), at: now, actor: 'Training dispatcher', type: 'event.create', callId: null, message: 'Created training event' }];
         const op = (operation, at) => { const r = C.applyOperation(e, operation, { now: at, actor: 'Training dispatcher', role: 'supervisor', newId: uid() }); e = r.event; entries.push({ id: uid(), ...r.audit }); };
         op({ type: 'call.create', data: { reporter: 'Security', nature: 'Fall', location: '1st floor: Polk hallway', patient: { age: 24, sex: 'Unknown', chiefComplaint: 'Training example: ankle pain after a fall.' }, resources: [] } }, now + 1);
+        op({ type: 'wheelchair.setup', data: { clinic: 2, table: 2 } }, now + 1);
         const first = e.calls[0].id;
         op({ type: 'call.assign', callId: first, data: { teamId: b.teams[0].id } }, now + 2);
         op({ type: 'call.progress', callId: first, data: { stage: 'onscene' } }, now + 3);
@@ -6628,13 +6966,13 @@ ${n.toString()}`)},kr=class{constructor(t){this.patterns=[],this.$state=t}if(t,n
         const conflicts = queue.filter(entry => entry.status === 'conflict');
         const official = activeEngine?.state.confirmed;
         openDialog('Review saved changes', `<p>Your edits remain saved on this device. Choose which version to use. Other calls can keep syncing.</p>${conflicts.map(entry => {
-            const operation = entry.operation, call = official.calls.find(c => c.id === operation.callId);
+            const operation = entry.operation, call = official.calls.find(c => c.id === (operation.callId || operation.data?.callId));
             const fields = ['call.patch','call.collaborate'].includes(operation.type) ? operation.data.fields.map(field => {
                 let local=field.value;
                 if(operation.type==='call.collaborate')try{local=window.DispatchFields.preview(call,field.path,queue.filter(item=>item.operation.type==='call.collaborate'&&item.operation.callId===operation.callId).flatMap(item=>item.operation.data.fields.filter(change=>change.path===field.path).map(change=>change.update)));}catch{local='Local shared edit retained in the event backup';}
                 return `<div class="conflict-values"><strong>${esc(sharedFieldNames[field.path] || field.path.replace('patient.', ''))}</strong><p>Synced: ${esc(valueAt(call || {}, field.path))}</p><p>Your edit: ${esc(local)}</p></div>`;
             }).join('') : `<p>${esc(entry.error || 'The saved record changed.')}</p><p>Your pending action: ${esc(operation.type.replaceAll('.', ' '))}${operation.data?.stage ? ': ' + esc(C.STAGES[operation.data.stage] || operation.data.stage) : ''}</p>`;
-            return `<section class="conflict-entry"><h3>${call ? 'Call #' + call.number : operation.callId ? 'New call' : 'Unit board'}</h3>${fields}<div class="dialog-actions"><button type="button" class="secondary-btn" data-resolve-change="${esc(entry.requestId)}" data-keep-change="false">Use synced record</button>${user?.role === 'viewer' || syncView?.accessDenied ? '' : `<button type="button" class="primary-btn" data-resolve-change="${esc(entry.requestId)}" data-keep-change="true">${operation.type === 'call.patch' ? 'Keep my edit' : 'Retry after review'}</button>`}</div></section>`;
+            return `<section class="conflict-entry"><h3>${operation.type.startsWith('wheelchair.') ? 'Wheelchairs' : call ? 'Call #' + call.number : operation.callId ? 'New call' : 'Unit board'}</h3>${fields}<div class="dialog-actions"><button type="button" class="secondary-btn" data-resolve-change="${esc(entry.requestId)}" data-keep-change="false">Use synced record</button>${user?.role === 'viewer' || syncView?.accessDenied ? '' : `<button type="button" class="primary-btn" data-resolve-change="${esc(entry.requestId)}" data-keep-change="true">${operation.type === 'call.patch' ? 'Keep my edit' : 'Retry after review'}</button>`}</div></section>`;
         }).join('') || '<p>All conflicts have been reviewed.</p>'}`, 'conflicts', true);
     }
     function openPasswordForm() {
@@ -6998,6 +7336,360 @@ ${n.toString()}`)},kr=class{constructor(t){this.patterns=[],this.$state=t}if(t,n
     });
 
     setInterval(() => { renderResponseTimers(); paintSharedEdits(); }, 1000);
+    // Wheelchair inventory is stored on the event and uses the shared action queue.
+    const WC = window.DispatchWheelchairs;
+    let wheelchairState = WC.create(0, 0);
+    let wcSubmitting = false, wcResumeAfterSetup = null;
+    let wcQueue = Promise.resolve();
+    function wcSyncState() { wheelchairState = WC.normalize(current?.wheelchairInventory); }
+    function wcHome() { wcResumeAfterSetup = null; wcSyncState(); if (WC.counts(wheelchairState).total === 0) openWheelchairSetup(); else openWheelchairManager(); }
+    const wcIconBody = '<circle cx="15" cy="4" r="2" fill="currentColor" stroke="none"/><path d="m13 8-2 6h7l2 6M12 10h5M9 12a5 5 0 1 0 6 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>';
+    const wcIcon = `<svg viewBox="0 0 24 24" aria-hidden="true">${wcIconBody}</svg>`;
+    const wcStockLocations = [
+        { place: 'clinic', post: 'clinic-zone', name: 'Clinic', board: '#clinic-zone .zone-title' },
+        { place: 'table', post: 'venue-1-table-service', name: 'Table service', board: '[data-location="venue-1-table-service"] .post-sign' }
+    ];
+    const wcDialog = document.createElement('dialog');
+    wcDialog.className = 'wc-dialog'; wcDialog.id = 'wheelchair-dialog';
+    wcDialog.setAttribute('aria-labelledby', 'wc-dialog-title'); document.body.append(wcDialog);
+    let wcDialogKind = '', wcPending = null;
+    const wcSummary = document.createElement('button');
+    wcSummary.type = 'button'; wcSummary.className = 'wc-summary'; wcSummary.id = 'wheelchair-summary';
+    wcSummary.setAttribute('aria-haspopup', 'dialog');
+    const wcHeading = document.createElement('div'); wcHeading.className = 'wc-heading-tools';
+    const wcTitle = dock.querySelector('.call-console-heading');
+    wcTitle.parentElement.insertBefore(wcHeading, wcTitle); wcHeading.append(wcTitle, wcSummary);
+    wcSummary.addEventListener('click', wcHome);
+    wcDialog.addEventListener('keydown', event => event.stopPropagation());
+    wcDialog.addEventListener('cancel', () => { wcPending = null; wcResumeAfterSetup = null; wcDialogKind = ''; });
+    wcDialog.addEventListener('click', event => {
+        if (event.target.closest('[data-wc-close]')) { wcPending = null; wcResumeAfterSetup = null; wcDialogKind = ''; wcDialog.close(); }
+    });
+
+    function wcModal(title, body, kind) {
+        wcDialogKind = kind;
+        wcDialog.dataset.view = kind;
+        wcDialog.dataset.eventId = current?.id || '';
+        wcDialog.innerHTML = `<div class="wc-dialog-heading"><h2 id="wc-dialog-title" tabindex="-1">${esc(title)}</h2><button type="button" class="wc-dialog-close" data-wc-close aria-label="Close">×</button></div>${body}`;
+        for (const form of wcDialog.querySelectorAll('form')) form.dataset.eventId = current?.id || '';
+        const canEditWheelchairs = screen === 'dispatch' && current && ['dispatcher','supervisor'].includes(user?.role) && !syncView?.accessDenied;
+        if (!canEditWheelchairs) {
+            for (const input of wcDialog.querySelectorAll('input, select, button[type="submit"], [data-wc-return-view], [data-wc-return], [data-wc-release], [data-wc-move], [data-wc-discharge], [data-wc-add-view], [data-wc-unavailable-view], [data-wc-setup-view], [data-wc-handoff-view]')) input.disabled = true;
+        }
+        if (!wcDialog.open) wcDialog.showModal();
+        $('wc-dialog-title').focus({ preventScroll: true });
+    }
+    function wcError(message) {
+        let error = wcDialog.querySelector('.wc-error');
+        if (!error) { error = document.createElement('p'); error.className = 'wc-error'; error.setAttribute('role', 'alert'); wcDialog.append(error); }
+        error.textContent = message;
+    }
+    function wcLocation(chair) {
+        if (chair.purpose === 'discharge') return 'With clinic staff for discharge';
+        if (chair.location === 'scene') return current?.calls.find(c => c.id === chair.callId)?.location || 'With responding team';
+        if (chair.location === 'transport') return 'Transporting to ' + (chair.destination || 'clinic');
+        return chair.location === 'clinic' ? 'At clinic, still in use' : WC.placeName(chair.location);
+    }
+    function badgeTeam(node, active) {
+        if (!node) return;
+        node.classList.toggle('wc-team-has-chair', active);
+        const old = node.querySelector('.wc-team-badge');
+        if (!active) { old?.remove(); return; }
+        if (!old) {
+            const badge = document.createElement('span'); badge.className = 'wc-team-badge';
+            badge.title = 'Wheelchair attached'; badge.setAttribute('role', 'img'); badge.setAttribute('aria-label', 'Wheelchair attached');
+            badge.innerHTML = wcIcon; node.append(badge);
+        }
+    }
+    function paintWheelchairTeams() {
+        const carrying = new Set(wheelchairState.chairs.filter(c => ['in-use', 'needs-return'].includes(c.status) && c.teamId).map(c => c.teamId));
+        for (const refs of rowCache.values()) for (const [id, node] of refs.teamLabels) badgeTeam(node, carrying.has(id));
+        for (const node of document.querySelectorAll('.venue-unit[data-move-team]')) badgeTeam(node, carrying.has(node.dataset.moveTeam));
+        for (const node of document.querySelectorAll('.team-badge')) badgeTeam(node, carrying.has(node.id));
+        for (const marker of document.querySelectorAll('.venue-map-unit')) {
+            const old = marker.querySelector('.wc-map-badge');
+            if (!carrying.has(marker.dataset.mapTeam)) { old?.remove(); continue; }
+            if (old) continue;
+            const ball = marker.querySelector('.venue-unit-ball'); if (!ball) continue;
+            const badge = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+            badge.setAttribute('class', 'wc-map-badge'); badge.setAttribute('role', 'img'); badge.setAttribute('aria-label', 'Wheelchair attached');
+            badge.setAttribute('transform', `translate(${Number(ball.getAttribute('cx')) + 12} ${Number(ball.getAttribute('cy')) + 9})`);
+            badge.innerHTML = `<circle cx="0" cy="0" r="9"/><g transform="translate(-7 -7) scale(.58)" color="var(--ink)">${wcIconBody}</g>`;
+            marker.append(badge);
+        }
+    }
+    function addWheelchairMapStock(svg) {
+        if (!svg || !current) return;
+        const n = WC.counts(wheelchairState);
+        for (const location of wcStockLocations) {
+            let badge = svg.querySelector(`[data-wc-stock-place="${location.place}"]`);
+            if (!badge) {
+                const caption = svg.querySelector(`.venue-team-layer[data-venue-post="${location.post}"] .venue-side-label`);
+                if (!caption) continue;
+                const box = caption.getBBox();
+                badge = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                badge.setAttribute('class', 'venue-side-label wc-location-badge');
+                badge.setAttribute('data-wc-stock-place', location.place);
+                badge.setAttribute('x', box.x + box.width + 6);
+                badge.setAttribute('y', box.y + box.height / 2 - 9);
+                badge.setAttribute('width', '34'); badge.setAttribute('height', '18');
+                badge.setAttribute('viewBox', '0 0 34 18'); badge.setAttribute('tabindex', '0'); badge.setAttribute('role', 'button');
+                // The label arranger measures and moves this badge with the other captions.
+                badge.getBBox = () => ({ x: Number(badge.getAttribute('x')), y: Number(badge.getAttribute('y')), width: 34, height: 18 });
+                badge.innerHTML = `<rect x="0" y="0" width="34" height="18" rx="3"/><g transform="translate(1 1) scale(.67)" color="var(--ink)">${wcIconBody}</g><text class="wc-stock-value" x="20" y="13">${n[location.place]}</text>`;
+                caption.parentElement.append(badge);
+            }
+            badge.querySelector('.wc-stock-value').textContent = String(n[location.place]);
+            badge.setAttribute('aria-label', `${location.name}: ${n[location.place]} available wheelchairs`);
+            badge.setAttribute('data-empty', String(n[location.place] === 0));
+        }
+    }
+    function paintWheelchairStock() {
+        if (!current) return;
+        const n = WC.counts(wheelchairState);
+        addWheelchairMapStock($('venue-canvas').querySelector('svg'));
+        for (const location of wcStockLocations) {
+            const target = document.querySelector(location.board); if (!target) continue;
+            let badge = target.querySelector('.wc-stock-pill');
+            if (!badge) {
+                badge = document.createElement('button'); badge.type = 'button'; badge.className = 'wc-stock-pill';
+                badge.dataset.wcStockPlace = location.place;
+                badge.addEventListener('click', event => { event.preventDefault(); event.stopPropagation(); wcHome(); });
+                target.append(badge);
+            }
+            badge.innerHTML = `${wcIcon}<b>${n[location.place]}</b>`;
+            badge.title = `${location.name}: ${n[location.place]} available wheelchairs`;
+            badge.setAttribute('aria-label', badge.title);
+            badge.dataset.empty = String(n[location.place] === 0);
+        }
+    }
+    for (const type of ['click', 'keydown']) $('venue-canvas').addEventListener(type, event => {
+        if (!event.target.closest('.wc-location-badge')) return;
+        if (type === 'keydown' && !['Enter', ' '].includes(event.key)) return;
+        event.preventDefault(); event.stopImmediatePropagation();
+        if (Date.now() >= suppressVenueClickUntil) wcHome();
+    }, true);
+    function renderWheelchairTracking() {
+        if (!current) return;
+        wcSyncState();
+        const n = WC.counts(wheelchairState), x = WC.exceptions(wheelchairState);
+        wcSummary.classList.toggle('wc-needs-setup', n.total === 0);
+        wcSummary.innerHTML = n.total === 0 ? 'Set up wheelchair tracking' : `<span class="wc-caption">Wheelchairs</span><span data-empty="${n.clinic === 0}">Clinic <b>${n.clinic}</b></span><span data-empty="${n.table === 0}">Table service <b>${n.table}</b></span><span>In use <b>${n.busy}</b></span>${x.pending ? `<span class="wc-attention">Return <b>${x.pending}</b></span>` : ''}${x.unavailable ? `<span>Unavailable <b>${x.unavailable}</b></span>` : ''}`;
+        wcSummary.setAttribute('aria-label', n.total === 0 ? 'Set up wheelchair tracking' : `Wheelchairs. ${n.clinic} available at clinic, ${n.table} at table service, ${n.busy} in use, ${x.pending} need return, ${x.unavailable} unavailable.`);
+        for (const [callId, refs] of rowCache) {
+            const chairs = WC.allForCall(wheelchairState, callId), chair = chairs[0];
+            let note = refs.resourcePanel.querySelector('.wc-resource-note');
+            if (!chair) { note?.remove(); continue; }
+            if (!note) { note = document.createElement('div'); note.className = 'wc-resource-note'; refs.resourcePanel.querySelector('td').append(note); }
+            note.innerHTML = `<span>${wcIcon}${chairs.length > 1 ? chairs.length + ' wheelchairs' : 'Wheelchair'} · ${esc(wcLocation(chair))}</span><button type="button" class="secondary-btn" data-wc-chair-details="${esc(chair.id)}">Manage</button>`;
+        }
+        paintWheelchairTeams();
+        paintWheelchairStock();
+    }
+    dock.addEventListener('click', event => {
+        const button = event.target.closest('[data-wc-chair-details]');
+        if (button) { event.stopPropagation(); openWheelchairDetails(button.dataset.wcChairDetails); }
+    });
+
+    function openWheelchairManager() {
+        wcSyncState();
+        const n = WC.counts(wheelchairState);
+        const busyChairs = wheelchairState.chairs.filter(c => c.status === 'in-use' || c.status === 'needs-return' || c.status === 'unavailable');
+        const busyHTML = busyChairs.map(chair => {
+            const call = current.calls.find(c => c.id === chair.callId || c.id === chair.lastCallId), team = current.board.teams.find(t => t.id === chair.teamId);
+            const title = chair.status === 'needs-return' ? 'Needs return' : chair.status === 'unavailable' ? 'Unavailable' : chair.purpose === 'discharge' ? 'Clinic discharge' : `Call #${call?.number || '?'}${team ? ' · ' + esc(team.name) : ''}`;
+            const subtitle = chair.status === 'unavailable' ? chair.reason : chair.status === 'needs-return' ? `${team ? team.name : call ? 'Call #' + call.number : 'Location unconfirmed'} · ${chair.reason || 'Return location unconfirmed'}` : wcLocation(chair);
+            return `<div class="wc-in-use"><div><button class="wc-chair-link" type="button" data-wc-chair-details="${chair.id}">${title}</button><small>${esc(subtitle)}</small></div><button class="secondary-btn" type="button" data-wc-return-view="${chair.id}">${chair.status === 'unavailable' ? 'Restore' : 'Return'}</button></div>`;
+        }).join('');
+        wcModal('Wheelchairs', `
+            <div class="wc-modal-counts"><div><strong class="${n.clinic ? '' : 'wc-empty'}">${n.clinic}</strong><span>Clinic</span></div><div><strong class="${n.table ? '' : 'wc-empty'}">${n.table}</strong><span>Table service</span></div><div><strong>${n.busy}</strong><span>In use</span></div></div>
+            <div class="wc-in-use-list">${busyChairs.length ? busyHTML : '<p class="wc-empty-list">No chairs in use</p>'}</div>
+            <div class="wc-manager-actions"><button class="secondary-btn" type="button" data-wc-move-view>Move chair</button><button class="secondary-btn" type="button" data-wc-discharge ${n.clinic ? '' : 'disabled'}>Discharge</button><details class="wc-more"><summary>More</summary><div class="wc-more-menu"><button type="button" data-wc-add-view>Add wheelchair</button><button type="button" data-wc-unavailable-view>Unavailable chair</button><button type="button" data-wc-setup-view>Starting counts</button><button type="button" data-wc-history-view>Activity</button></div></details></div>`, 'manager');
+    }
+    function openWheelchairMove() {
+        const n = WC.counts(wheelchairState);
+        wcModal('Move wheelchair', `<div class="wc-move-options"><button class="secondary-btn" type="button" data-wc-move="clinic" ${n.clinic ? '' : 'disabled'}><strong>Send to table service</strong><small>${n.clinic} available at clinic</small></button><button class="secondary-btn" type="button" data-wc-move="table" ${n.table ? '' : 'disabled'}><strong>Bring to clinic</strong><small>${n.table} available at table service</small></button></div><div class="wc-dialog-footer"><button class="secondary-btn" type="button" data-wc-back>Back</button></div>`, 'move');
+    }
+    function openWheelchairSetup() {
+        wcSyncState(); const n = WC.counts(wheelchairState), locked = wheelchairState.chairs.some(c => c.status !== 'available') || readonly();
+        wcModal(n.total === 0 ? 'Set up wheelchair tracking' : 'Starting counts', `<form id="wc-setup-form"><div class="wc-setup"><label>Clinic<input name="clinic" type="number" min="0" max="50" step="1" value="${n.clinic}" required ${locked ? 'disabled' : ''}></label><label>Table service<input name="table" type="number" min="0" max="50" step="1" value="${n.table}" required ${locked ? 'disabled' : ''}></label></div>${locked ? '<p class="wc-muted">Resolve outstanding chairs before changing the total.</p>' : ''}<div class="wc-dialog-footer"><button class="secondary-btn" type="button" ${n.total === 0 ? 'data-wc-close' : 'data-wc-back'}>${n.total === 0 ? 'Cancel' : 'Back'}</button><button class="primary-btn" type="submit" ${locked ? 'disabled' : ''}>Save</button></div></form>`, 'setup');
+    }
+    function openWheelchairHistory() {
+        wcModal('Activity', `<ul class="wc-history">${wheelchairState.history.length ? wheelchairState.history.slice(0, 10).map(entry => `<li>${esc(entry.message)}<time>${esc(when(entry.at))}</time></li>`).join('') : '<li>No wheelchair movements yet.</li>'}</ul><div class="wc-dialog-footer"><button class="secondary-btn" type="button" data-wc-back>Back</button></div>`, 'history');
+    }
+    function wcChairTitle(chair) {
+        const linkedId = ['in-use','needs-return'].includes(chair.status) ? chair.callId || chair.lastCallId : null;
+        const c = current.calls.find(c => c.id === linkedId), team = current.board.teams.find(t => t.id === chair.teamId);
+        return [c ? 'Call #' + c.number : chair.purpose === 'discharge' ? 'Clinic discharge' : WC.placeName(chair.location), team?.name].filter(Boolean).join(' · ');
+    }
+    function openWheelchairDetails(id) {
+        wcSyncState(); const chair = WC.chair(wheelchairState, id);
+        wcModal('Wheelchair', `<p>${esc(wcChairTitle(chair))}</p><div class="wc-choice-list">${chair.status !== 'unavailable' ? `<button class="secondary-btn" type="button" data-wc-return-view="${id}">Return wheelchair</button><button class="secondary-btn" type="button" data-wc-handoff-view="${id}">Hand off to team</button>${chair.callId && current.calls.find(c => c.id === chair.callId)?.assignments.some(a => a.teamId === chair.teamId && a.releasedAt === null && ['onscene','transporting'].includes(a.stage)) ? `<button class="secondary-btn" type="button" data-wc-mode-view="${id}">Change transport method</button>` : ''}${chair.status === 'in-use' ? `<button class="secondary-btn" type="button" data-wc-release="${id}" data-version="${chair.version}">Cancel wheelchair request</button>` : ''}` : `<button class="secondary-btn" type="button" data-wc-return-view="${id}">Restore wheelchair</button>`}<button class="secondary-btn" type="button" data-wc-unavailable-view="${id}">Mark unavailable</button></div><div class="wc-dialog-footer"><button class="secondary-btn" type="button" data-wc-back>Back</button></div>`, 'chair');
+    }
+    function openWheelchairHandoff(id) {
+        const chair = WC.chair(wheelchairState, id);
+        wcModal('Hand off wheelchair', `<form id="wc-handoff-form" data-chair-id="${id}" data-version="${chair.version}"><label>Receiving team<select name="teamId" required><option value="">Select team</option>${current.board.teams.filter(t => t.id !== chair.teamId).map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></label><div class="wc-dialog-footer"><button class="secondary-btn" type="button" data-wc-back>Back</button><button class="primary-btn" type="submit">Hand off</button></div></form>`, 'handoff');
+    }
+    function openWheelchairAdd() {
+        const calls = current.calls.filter(C.active);
+        wcModal('Add another wheelchair', `<form id="wc-add-form"><label>Call<select name="callId" required>${calls.map(c => `<option value="${c.id}">Call #${c.number} · ${esc(c.location)}</option>`).join('')}</select></label><label>Team<select name="teamId" required>${current.board.teams.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></label>${sourceChoices(null)}<div class="wc-dialog-footer"><button class="secondary-btn" type="button" data-wc-back>Back</button><button class="primary-btn" type="submit" ${calls.length ? '' : 'disabled'}>Add wheelchair</button></div></form>`, 'add');
+    }
+    function openWheelchairUnavailable(id) {
+        const candidates = id ? wheelchairState.chairs.filter(c => c.id === id && c.status !== 'unavailable') : wheelchairState.chairs.filter(c => c.status === 'available');
+        wcModal('Unavailable wheelchair', `<form id="wc-unavailable-form"><label>Chair<select name="chairId" required>${candidates.map((c, i) => `<option value="${c.id}">${esc(wcChairTitle(c))}${candidates.length > 1 ? ' · Chair ' + (i + 1) : ''}</option>`).join('')}</select></label><label>Reason<select name="reason" required>${['Missing','Broken','Cleaning','Other'].map(s => `<option>${s}</option>`).join('')}</select></label>${candidates.length ? '' : '<p class="wc-muted">Open a chair in use to mark it unavailable.</p>'}<div class="wc-dialog-footer"><button class="secondary-btn" type="button" data-wc-back>Back</button><button class="primary-btn" type="submit" ${candidates.length ? '' : 'disabled'}>Mark unavailable</button></div></form>`, 'unavailable');
+    }
+    function openWheelchairEarlyClear(operation) {
+        wcPending = { ...operation, wheelchairEventId: current.id };
+        wcModal('Wheelchair after clearing', `<form id="wc-clear-form"><div class="wc-choice-list">${[['patient','Stays with the patient'],['later','Needs return'],['clinic','Returned to clinic'],['table','Returned to table service']].map(([v,t]) => `<label class="wc-choice"><input type="radio" name="disposition" value="${v}" required><span>${t}</span></label>`).join('')}</div><div class="wc-dialog-footer"><button class="secondary-btn" type="button" data-wc-close>Cancel</button><button class="primary-btn" type="submit">Clear team</button></div></form>`, 'clear');
+    }
+    function sourceChoices(existing) {
+        if (existing) return '<p class="wc-attached">This call already has a wheelchair. It will go with the transporting team.</p>';
+        const n = WC.counts(wheelchairState), source = n.table ? 'table' : 'clinic';
+        if (n.total === 0) return '<button class="secondary-btn" type="button" data-wc-resume-setup>Set up wheelchair tracking</button>';
+        const pending = wheelchairState.chairs.filter(c => c.status === 'needs-return');
+        return `<fieldset class="wc-source"><legend>Wheelchair from</legend>${[['table', 'Table service'], ['clinic', 'Clinic']].map(([key, label]) => `<label class="wc-choice"><input name="source" type="radio" value="${key}" ${source === key && n[key] ? 'checked' : ''} ${n[key] ? '' : 'disabled'}><span>${label}</span><em>${n[key]} available</em></label>`).join('')}${pending.map(c => `<label class="wc-choice"><input name="source" type="radio" value="chair:${c.id}"><span>${esc(wcChairTitle(c))}</span><em>Needs return</em></label>`).join('')}${n.clinic + n.table + pending.length ? '' : '<p class="wc-muted">No available wheelchair.</p>'}</fieldset>`;
+    }
+    function openWheelchairTransport(operation) {
+        const call = rowCall(operation.callId), existing = WC.transportChairs(wheelchairState, call.id, operation.data.teamId)[0];
+        wcPending = { ...operation, wheelchairEventId: current.id };
+        wcModal(`Start transport · Call #${call.number}`, `<p>How is the patient moving?</p><form id="wc-transport-form"><div class="wc-choice-list">${[['wheelchair', 'Wheelchair'], ['walking', 'Ambulating / assisted walking'], ['gurney', 'Gurney']].map(([value, label]) => `<label class="wc-choice"><input name="mode" type="radio" value="${value}" required ${existing && value === 'wheelchair' ? 'checked' : ''}><span>${label}</span></label>`).join('')}</div><div id="wc-transport-source" ${existing ? '' : 'hidden'}>${sourceChoices(existing)}</div><div class="wc-dialog-footer"><button class="secondary-btn" type="button" data-wc-close>Cancel</button><button class="primary-btn" type="submit">Start transport</button></div></form>`, 'transport');
+    }
+    function openWheelchairResource(operation) {
+        const call = rowCall(operation.callId), existing = WC.forCall(wheelchairState, call.id);
+        wcPending = { ...operation, wheelchairEventId: current.id };
+        wcModal(`Wheelchair · Call #${call.number}`, `<p>${existing ? 'Use the wheelchair already attached to this call.' : 'Choose where the supporting team will collect the chair.'}</p><form id="wc-resource-form">${sourceChoices(existing)}<div class="wc-dialog-footer"><button class="secondary-btn" type="button" data-wc-close>Cancel</button><button class="primary-btn" type="submit">${existing ? 'Use attached wheelchair' : 'Attach wheelchair'}</button></div></form>`, 'resource');
+    }
+    function openWheelchairReturn(id) {
+        const chair = wheelchairState.chairs.find(c => c.id === id);
+        if (!chair || !['in-use','needs-return','unavailable'].includes(chair.status)) return;
+        const restoring = chair.status === 'unavailable';
+        wcModal(restoring ? 'Restore wheelchair' : 'Return wheelchair', `<div class="wc-choice-list"><button type="button" class="secondary-btn" data-wc-return="${id}" data-version="${chair.version}" data-restore="${restoring}" data-place="table">${restoring ? 'Available at' : 'Return to'} table service</button><button type="button" class="secondary-btn" data-wc-return="${id}" data-version="${chair.version}" data-restore="${restoring}" data-place="clinic">${restoring ? 'Available at' : 'Return to'} clinic</button></div><div class="wc-dialog-footer"><button class="secondary-btn" type="button" data-wc-back>${chair.status === 'needs-return' ? 'Later' : 'Back'}</button></div>`, 'return');
+    }
+    function openWheelchairDischarge() {
+        const clinicCalls = current.calls.filter(c => inClinicCare(c) && !WC.forCall(wheelchairState, c.id));
+        wcModal('Discharge', `<form id="wc-discharge-form"><label>Call (optional)<select name="callId"><option value="">No linked call</option>${clinicCalls.map(c => `<option value="${c.id}">Call #${c.number} · ${esc(c.location)}</option>`).join('')}</select></label><div class="wc-dialog-footer"><button class="secondary-btn" type="button" data-wc-back>Back</button><button class="primary-btn" type="submit">Take wheelchair</button></div></form>`, 'discharge');
+    }
+    wcDialog.addEventListener('change', event => {
+        if (event.target.name === 'mode') $('wc-transport-source').hidden = event.target.value !== 'wheelchair';
+    });
+    async function wcAction(type, data) {
+        const operation = { type, data, wheelchairRequestId: uid(), wheelchairEventId: current.id };
+        C.applyOperation(current, operation, { now: Math.max(Date.now(), current.updatedAt + 1), actor: user.username, role: user.role, newId: uid() });
+        if (!(await execute(operation))) throw Error('The inventory changed. Review the current details and try again.');
+        wcSyncState();
+    }
+    wcDialog.addEventListener('click', async event => {
+        const button = event.target.closest('button'); if (!button || button.disabled || wcSubmitting) return;
+        if (wcDialog.dataset.eventId !== current?.id) { wcDialog.close(); notify('The show changed. Reopen wheelchair tracking.', true); return; }
+        try {
+            if (button.hasAttribute('data-wc-back')) { wcPending = null; wcHome(); }
+            else if (button.hasAttribute('data-wc-move-view')) openWheelchairMove();
+            else if (button.hasAttribute('data-wc-setup-view')) openWheelchairSetup();
+            else if (button.hasAttribute('data-wc-history-view')) openWheelchairHistory();
+            else if (button.hasAttribute('data-wc-return-view')) openWheelchairReturn(button.dataset.wcReturnView);
+            else if (button.hasAttribute('data-wc-chair-details')) openWheelchairDetails(button.dataset.wcChairDetails);
+            else if (button.hasAttribute('data-wc-handoff-view')) openWheelchairHandoff(button.dataset.wcHandoffView);
+            else if (button.hasAttribute('data-wc-add-view')) openWheelchairAdd();
+            else if (button.hasAttribute('data-wc-unavailable-view')) openWheelchairUnavailable(button.dataset.wcUnavailableView || null);
+            else if (button.hasAttribute('data-wc-resume-setup')) { wcResumeAfterSetup = wcPending; openWheelchairSetup(); }
+            else if (button.hasAttribute('data-wc-mode-view')) {
+                const c = WC.chair(wheelchairState, button.dataset.wcModeView);
+                openWheelchairTransport({ type: 'wheelchair.transportMode', callId: c.callId, data: { teamId: c.teamId } });
+            }
+            else if (button.hasAttribute('data-wc-move')) {
+                wcSubmitting = true; const source = button.dataset.wcMove;
+                await wcAction('wheelchair.move', { source, destination: source === 'clinic' ? 'table' : 'clinic' }); wcHome();
+            } else if (button.hasAttribute('data-wc-discharge')) openWheelchairDischarge();
+            else if (button.hasAttribute('data-wc-release')) {
+                wcSubmitting = true;
+                await wcAction('wheelchair.release', { chairId: button.dataset.wcRelease, expectedVersion: Number(button.dataset.version) });
+                openWheelchairReturn(button.dataset.wcRelease);
+            } else if (button.hasAttribute('data-wc-return')) {
+                wcSubmitting = true;
+                await wcAction(button.dataset.restore === 'true' ? 'wheelchair.restore' : 'wheelchair.return', { chairId: button.dataset.wcReturn, location: button.dataset.place, expectedVersion: Number(button.dataset.version) });
+                wcHome(); notify('Wheelchair available at ' + WC.placeName(button.dataset.place).toLowerCase() + '.');
+            }
+        } catch (error) { wcError(error.message); }
+        finally { wcSubmitting = false; }
+    });
+    wcDialog.addEventListener('submit', async event => {
+        event.preventDefault(); if (wcSubmitting) return;
+        const form = event.target, values = new FormData(form), submit = form.querySelector('button[type="submit"]');
+        wcSubmitting = true; if (submit) submit.disabled = true;
+        try {
+            if (form.dataset.eventId !== current?.id) throw Error('The show changed. Reopen wheelchair tracking.');
+            if (form.id === 'wc-setup-form') {
+                await wcAction('wheelchair.setup', { clinic: Number(values.get('clinic')), table: Number(values.get('table')) });
+                if (wcResumeAfterSetup) { const pending = wcResumeAfterSetup; wcResumeAfterSetup = null; if (pending.type === 'call.resource.add') openWheelchairResource(pending); else openWheelchairTransport(pending); }
+                else wcHome(); return;
+            }
+            if (form.id === 'wc-discharge-form') { await wcAction('wheelchair.discharge', { callId: values.get('callId') || null }); wcHome(); return; }
+            if (form.id === 'wc-handoff-form') { await wcAction('wheelchair.handoff', { chairId: form.dataset.chairId, teamId: values.get('teamId'), expectedVersion: Number(form.dataset.version) }); wcHome(); return; }
+            if (form.id === 'wc-unavailable-form') {
+                const c = WC.chair(wheelchairState, values.get('chairId'));
+                await wcAction('wheelchair.unavailable', { chairId: c.id, reason: values.get('reason'), expectedVersion: c.version }); wcHome(); return;
+            }
+            const source = values.get('source'), sourceOptions = source?.startsWith('chair:') ? { chairId: source.slice(6) } : { source };
+            if (form.id === 'wc-add-form') { await wcAction('wheelchair.attach', { callId: values.get('callId'), teamId: values.get('teamId'), ...sourceOptions, additional: true }); wcHome(); return; }
+            if (!wcPending) return;
+            const operation = WC.copy(wcPending);
+            if (form.id === 'wc-clear-form') {
+                const selected = values.get('disposition'); if (!['patient','later','clinic','table'].includes(selected)) throw Error('Choose where the wheelchair will be.');
+                operation.data.wheelchairDisposition = selected;
+            } else if (form.id === 'wc-transport-form') {
+                const selected = values.get('mode'); if (!['wheelchair','walking','gurney'].includes(selected)) throw Error('Choose a transport method.');
+                operation.data.wheelchairTransportChosen = true; operation.data.transportMode = selected;
+                operation.data.wheelchairSource = sourceOptions.source; operation.data.wheelchairChairId = sourceOptions.chairId;
+            } else if (form.id === 'wc-resource-form') {
+                operation.data.wheelchairResourceChosen = true; operation.data.wheelchairSource = sourceOptions.source; operation.data.wheelchairChairId = sourceOptions.chairId;
+            }
+            if (!(await execute(operation))) throw Error('The call changed or no wheelchair is available. Review the counts and try again.');
+            if (form.id === 'wc-transport-form' && dialog.querySelector('#call-action-form')?.dataset.action === 'progress') dialog.close();
+            wcPending = null; wcDialogKind = ''; wcDialog.close(); renderWheelchairTracking();
+        } catch (error) { wcError(error.message); }
+        finally { wcSubmitting = false; if (submit) submit.disabled = false; }
+    });
+
+    const wcOriginalExecute = execute;
+    const wcInFlight = new Set();
+    execute = async function (operation) {
+        wcSyncState();
+        if (operation.wheelchairEventId && operation.wheelchairEventId !== current?.id) { notify('The show changed. Reopen the action.', true); return false; }
+        if (operation.type === 'call.progress' && operation.data?.stage === 'transporting' && !operation.data.wheelchairTransportChosen) { openWheelchairTransport(operation); return false; }
+        if (operation.type === 'call.resource.add' && operation.data?.resource?.toLowerCase() === 'wheelchair' && !operation.data.wheelchairResourceChosen) { openWheelchairResource(operation); return false; }
+        if (operation.type === 'call.release' && !operation.data.wheelchairDisposition && WC.allForCall(wheelchairState, operation.callId).some(c => c.teamId === operation.data.teamId && c.location !== 'clinic')) { openWheelchairEarlyClear(operation); return false; }
+        if (!C.affectsWheelchairs(current, operation)) return wcOriginalExecute(operation);
+        const intent = operation.type + ':' + (operation.callId || operation.data?.chairId || '') + ':' + (operation.data?.teamId || '');
+        if (wcInFlight.has(intent)) return false;
+        wcInFlight.add(intent); operation.wheelchairRequestId ||= uid(); operation.wheelchairEventId ||= current.id;
+        const run = async () => {
+            if (current?.id !== operation.wheelchairEventId) { notify('The show changed. Reopen the action.', true); return false; }
+            const before = new Set(wheelchairState.chairs.filter(c => c.status === 'needs-return').map(c => c.id));
+            const saved = await wcOriginalExecute(operation); wcSyncState();
+            if (saved) {
+                const newlyPending = wheelchairState.chairs.filter(c => c.status === 'needs-return' && !before.has(c.id));
+                if (newlyPending.length) setTimeout(() => { if (current?.id !== operation.wheelchairEventId) return; if (newlyPending.length === 1) openWheelchairReturn(newlyPending[0].id); else openWheelchairManager(); }, 0);
+            }
+            renderWheelchairTracking(); return saved;
+        };
+        const job = wcQueue.catch(() => {}).then(() => run());
+        wcQueue = job;
+        try { return await job; } finally { wcInFlight.delete(intent); }
+    };
+    const wcBaseApply = applyCurrent;
+    applyCurrent = function () { wcSyncState(); const result = wcBaseApply(); renderWheelchairTracking(); return result; };
+    const wcBaseCalls = renderCalls;
+    renderCalls = function () { const result = wcBaseCalls(); renderWheelchairTracking(); return result; };
+    const wcBaseArrange = arrangeVenueLabels;
+    arrangeVenueLabels = function (svg) { addWheelchairMapStock(svg); return wcBaseArrange(svg); };
+    for (const [name, originalRenderer] of [['map', renderVenueMap], ['units', renderVenueUnits], ['board', renderBoard]]) {
+        const wrapped = function (...args) { const result = originalRenderer(...args); paintWheelchairTeams(); paintWheelchairStock(); return result; };
+        if (name === 'map') renderVenueMap = wrapped;
+        if (name === 'units') renderVenueUnits = wrapped;
+        if (name === 'board') renderBoard = wrapped;
+    }
+
+
     void bootstrap();
 })();
 

@@ -48,6 +48,7 @@ export function createLiveHub(store) {
         const meta={};for(const key of ['name','date','venueName','callTime','showTime','showEndTime','medicalEndTime','status','nextCallNumber','updatedAt'])if(event[key]!==before[key])meta[key]=event[key];
         const data={id:event.id,baseRevision:before.revision,revision:event.revision,meta,calls,audit:snapshot.audit.filter(entry=>entry.revision>before.revision)};
         if(JSON.stringify(event.board)!==JSON.stringify(before.board))data.board=event.board;
+        if(JSON.stringify(event.wheelchairInventory)!==JSON.stringify(before.wheelchairInventory))data.wheelchairInventory=event.wheelchairInventory;
         publish(event.id,'change',data);
     }
     function check() {

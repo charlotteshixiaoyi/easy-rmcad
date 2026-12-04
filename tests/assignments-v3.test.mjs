@@ -6,6 +6,7 @@ function fixture(){
  let now=1800000000000,serial=0;
  let event=C.createEvent({name:'Assignment test',date:'2026-11-26'},{teams:['t1','t2'].map((id,i)=>({id,name:id.toUpperCase(),status:'roaming',zone:'field-zone',location:i?'venue-2-larkin':'venue-1-polk',statusSince:now,mealBreak:null})),locations:[],notes:'',venue:'bill-graham'},{id:'event1',now});
  const op=(type,data={},callId)=>{const result=C.applyOperation(event,{type,data,callId},{now:++now,actor:'dispatcher',role:'supervisor',newId:'record_'+(++serial)});event=result.event;return result;};
+ op('wheelchair.setup',{clinic:2,table:2});
  const call=teamId=>{op('call.create',teamId?{teamId}:{});return event.calls.at(-1).id;};
  const progress=(id,teamId,stage)=>op('call.progress',{teamId,stage},id);
  const blue=(id,teamId)=>{for(const stage of ['onscene','transporting','arrived'])progress(id,teamId,stage);};

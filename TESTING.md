@@ -13,6 +13,8 @@ These checks are included in `npm test` and use only synthetic records.
 
 `npm run test:offline` also checks IndexedDB durability, offline reload, retained drafts, reconnect, session expiry, duplicate receipts, field and unit conflicts, Yjs text convergence, concurrent tabs, database restart, and live backup/restore.
 
+`npm run test:wheelchairs` checks show-specific inventory, setup, resource reuse, transport, arrival, clearing, cancellation and returns, discharge, handoffs, unavailable chairs, permissions, backups, live updates, and offline conflicts. It also checks that competing requests cannot take the last chair twice. These checks are included in `npm test`.
+
 ## Browser review
 
 Run `npm run dev` and open http://localhost:8080.
@@ -24,6 +26,8 @@ Run `npm run dev` and open http://localhost:8080.
 - Create a call, assign a unit, and advance it through arrival at Main Medical. The marker should move to Main Medical. Clear unit should leave blue In clinic care while making the unit available.
 - Activate 911 with no EMS details entered. It should stay in place. Click 911 to show or hide Transport destination, EMS agency, and Responding apparatus/unit directly under the call.
 - Add a supporting resource task, change the unit's map location, and check Resources options. Complete the task and check remaining workload colors and Level.
+- Create a show and check the red Set up wheelchair tracking button. Set clinic and table service counts. Check the compact counts and the icons on team boxes and map markers without changes to team names. Request a wheelchair through Resources, then choose Wheelchair when transporting; only one chair should be used. Arrive at clinic and clear the unit to make the chair available there.
+- Cancel a call with a wheelchair and choose its return location, or choose Later and return it from the wheelchair panel. Check discharge, an early unit clear, handoff, and unavailable chairs under More. Repeat with two dispatchers and an offline device, then confirm counts after reconnecting.
 - Check search, open and closed filters, clinic visibility, history, print, and event backups.
 - In shared mode, check Manage users, creating each role, disabling and re-enabling an account, and resetting a password. Confirm every dispatcher can dispatch every show and every viewer can view every show. Create another show while those accounts have the menu open and check that it appears automatically. Confirm that dispatchers and viewers cannot see manager controls. Check the user dialog at phone widths as well as desktop widths.
 

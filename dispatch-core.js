@@ -1,7 +1,7 @@
 /* Shared dispatch rules. Runs in the browser and in the Node server. */
 (function (root, factory) {
-    if (typeof module === 'object' && module.exports) module.exports = factory(require('./note-crdt.js'), require('./shared-fields.js'));
-    else root.DispatchCore = factory(root.DispatchNotes, root.DispatchFields);
+    if (typeof module === 'object' && module.exports) module.exports = require('./wheelchair-dispatch.js').install(factory(require('./note-crdt.js'), require('./shared-fields.js')), require('./wheelchair-model.js'));
+    else root.DispatchCore = root.DispatchWheelchairRules.install(factory(root.DispatchNotes, root.DispatchFields), root.DispatchWheelchairs);
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (Notes, Fields) {
     'use strict';
     const REPORTERS = ['Unknown', 'Bystander', 'Friend / Family', 'GSR / Usher', 'Law Enforcement', 'OTHER', 'Security', 'Self', 'Staff (Other)', 'Rockmed'];

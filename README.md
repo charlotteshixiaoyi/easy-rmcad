@@ -12,6 +12,7 @@
 - **Real-time collaboration.** Yjs CRDTs allow multiple dispatchers to edit the same call without overwriting each other's text changes. Live cursors, editor indicators, and Server-Sent Events (SSE) keep connected users in sync.
 - **Offline functionality.** IndexedDB stores changes locally, even across browser reloads. Pending changes automatically synchronize upon reconnection, with duplicate-safe retries and conflict review.
 - **Unit tracking and venue mapping.** Monitor unit locations, availability, and assignments. *Interactive venue mapping with floor selection and rotation currently supports Bill Graham Civic Auditorium.*
+- **Wheelchair tracking.** Track available chairs at clinic and table service, chairs in use, and returns through the dispatch workflow.
 - **Role-based access.** Server-enforced Manager, Dispatcher, and Viewer permissions, with password resets, session revocation, and access history.
 - **Incident documentation.** Track unit assignments, clinic encounters, meal breaks, resource requests, 911 activations, and EMS transports. Includes activity history, printable call records, JSON event exports, and CSV call exports.
 

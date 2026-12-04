@@ -32,13 +32,13 @@ html, workspace_styles = re.subn(
     r'    <link rel="stylesheet" href="\./workspace\.css(?:\?[^"]*)?">',
     lambda _: '    <style>\n' + (root / 'workspace.css').read_text() + '    </style>', html,
 )
-for name in ['vendor/yjs.js', 'note-crdt.js', 'shared-fields.js', 'dispatch-core.js', 'offline-store.js', 'sync-engine.js', 'live-board.js', 'workspace.js']:
+for name in ['vendor/yjs.js', 'note-crdt.js', 'shared-fields.js', 'wheelchair-model.js', 'wheelchair-dispatch.js', 'dispatch-core.js', 'offline-store.js', 'sync-engine.js', 'live-board.js', 'workspace.js']:
     html, count = re.subn(r'    <script src="\./' + re.escape(name) + r'(?:\?[^"]*)?" defer></script>\n', '', html)
     if count != 1:
         raise ValueError('Expected one script reference for ' + name)
 if workspace_styles != 1:
     raise ValueError('Expected one workspace stylesheet')
-scripts = ''.join('    <script>\n' + (root / name).read_text().replace('</script', '<\\/script') + '\n    </script>\n' for name in ['board.js', 'vendor/yjs.js', 'note-crdt.js', 'shared-fields.js', 'dispatch-core.js', 'offline-store.js', 'sync-engine.js', 'live-board.js', 'workspace.js'])
+scripts = ''.join('    <script>\n' + (root / name).read_text().replace('</script', '<\\/script') + '\n    </script>\n' for name in ['board.js', 'vendor/yjs.js', 'note-crdt.js', 'shared-fields.js', 'wheelchair-model.js', 'wheelchair-dispatch.js', 'dispatch-core.js', 'offline-store.js', 'sync-engine.js', 'live-board.js', 'workspace.js'])
 html = html.replace('</body>', scripts + '</body>')
 licenses = (root / 'vendor/THIRD_PARTY_LICENSES.txt').read_text().replace('-->', '-- >')
 html = html.replace('</head>', '<!-- Third-party licenses\n' + licenses + '\n-->\n</head>')

@@ -36,7 +36,7 @@ Element.prototype.fire = function (type, init = {}) {
     const invoke = (n, capture) => { event.currentTarget = n; for (const item of n.listeners?.[type] || []) if (item.capture === capture) { const p = item.fn(event); if (p?.then) pending.push(p); if (event.immediate) break; } };
     for (const n of [...chain].reverse()) { invoke(n, true); if (event.stopped) break; }
     if (!event.stopped) for (const n of chain) { invoke(n, false); if (event.stopped) break; }
-    event.done = Promise.all(pending); return event;
+    event.done = Promise.all(pending).then(async () => { const doc = this.ownerDocument; if (doc?.autoWheelchairPrompts && !doc.finishingWheelchairPrompt) await doc.autoWheelchairPrompts(); }); return event;
 };
 Element.prototype.getBBox = function () {
     const points = (this.getAttribute('points') || '').match(/-?\d+(?:\.\d+)?/g)?.map(Number);
@@ -48,17 +48,34 @@ class FormFields {
         this.values = [];
         for (const el of form.querySelectorAll('input,select,textarea')) {
             const name = el.getAttribute('name');
-            if (!name || el.disabled || (el.getAttribute('type') === 'checkbox' && !el.checked)) continue;
+            if (!name || el.disabled || (['checkbox','radio'].includes(el.getAttribute('type')) && !el.checked)) continue;
             this.values.push([name, el.getAttribute('type') === 'checkbox' ? el.getAttribute('value') || 'on' : el.value]);
         }
     }
     [Symbol.iterator]() { return this.values[Symbol.iterator](); }
+    get(name) { return this.values.find(([key]) => key === name)?.[1] ?? null; }
     getAll(name) { return this.values.filter(([key]) => key === name).map(([, value]) => value); }
 }
 export async function harness(fetcher, options = {}) {
     const document = makeDocument(source('index.html'));
     Object.getPrototypeOf(document.body.classList).toggle = function (name, force) { const value = force ?? !this.contains(name); this[value ? 'add' : 'remove'](name); return value; };
     document.documentElement = document.querySelector('html'); document.readyState = 'complete'; document.createElementNS = (_ns, tag) => document.createElement(tag);
+    if (!options.manualWheelchairs) document.autoWheelchairPrompts = async () => {
+        const popup = document.getElementById('wheelchair-dialog');
+        if (!popup?.open) return;
+        const form = popup.querySelector('#wc-transport-form, #wc-resource-form, #wc-clear-form');
+        if (!form) return;
+        document.finishingWheelchairPrompt = true;
+        try {
+            if (form.id === 'wc-transport-form') {
+                const radios = form.querySelectorAll('[name="mode"]');
+                const selected = radios.find(radio => radio.checked)?.value || 'walking';
+                for (const radio of radios) radio.checked = radio.value === selected;
+            }
+            if (form.id === 'wc-clear-form') for (const radio of form.querySelectorAll('[name="disposition"]')) radio.checked = radio.value === 'patient';
+            await form.fire('submit').done;
+        } finally { document.finishingWheelchairPrompt = false; }
+    };
     const data = new Map(options.storage || []), timers = new Map(), intervals = []; let timerId = 0, lastBlob;
     class TestURL extends URL { static createObjectURL(blob) { lastBlob = blob; return 'blob:test'; } static revokeObjectURL() {} }
     const NativeDate = Date;
@@ -66,7 +83,7 @@ export async function harness(fetcher, options = {}) {
     const context = vm.createContext({ document, navigator: {}, DispatchNotes: Notes, DispatchFields:Fields, YJS, DispatchStorage: Storage, dispatchOfflineStore: options.offlineStore || new Storage.MemoryStore(), location: { protocol: fetcher ? 'https:' : 'file:', href: 'file:///training.html' }, localStorage: { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, String(value)) }, crypto: { randomUUID }, CSS: { escape: s => s }, Intl, Date: RuntimeDate, Set, Map, JSON, Math, Object, Number, String, Array, Blob, URL: TestURL, FormData: FormFields, AbortController, AbortSignal, fetch: fetcher, innerWidth: 1440, innerHeight: 1000, scrollY: 0, scrollX: 0, getComputedStyle: () => ({}), requestAnimationFrame: () => 1, cancelAnimationFrame() {}, setInterval: fn => { intervals.push(fn); return intervals.length; }, setTimeout: (fn, ms) => { timers.set(++timerId, { fn, ms }); return timerId; }, clearTimeout: id => timers.delete(id), confirm: () => true, addEventListener() {}, print() {}, console });
     context.window = context;
     const run = code => vm.runInContext(code, context);
-    for (const name of ['appearance.js', 'board.js', 'dispatch-core.js', 'sync-engine.js', 'live-board.js', 'workspace.js']) run(source(name));
+    for (const name of ['appearance.js', 'board.js', 'wheelchair-model.js', 'wheelchair-dispatch.js', 'dispatch-core.js', 'sync-engine.js', 'live-board.js', 'workspace.js']) run(source(name));
     for (let i = 0; i < 160; i++) await Promise.resolve();
     const el = id => document.getElementById(id);
     // Board-focused tests enter a show through the same menu action as a user.

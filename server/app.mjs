@@ -5,7 +5,7 @@ import { Store, publicUser, problem, hashPassword, verifyPassword, temporaryPass
 import {createLiveHub} from './live.mjs';
 
 const root = new URL('../', import.meta.url);
-const assets = /^(?:index\.html|board\.(?:js|css)|appearance\.js|dispatch-core\.js|note-crdt\.js|shared-fields\.js|live-board\.js|offline-store\.js|sync-engine\.js|vendor\/(?:yjs\.js|THIRD_PARTY_LICENSES\.txt)|workspace\.(?:js|css)|dispatch(?:\.svg|-(?:192|512)\.png)|manifest\.webmanifest|sw\.js)$/;
+const assets = /^(?:index\.html|board\.(?:js|css)|appearance\.js|dispatch-core\.js|wheelchair-(?:model|dispatch)\.js|note-crdt\.js|shared-fields\.js|live-board\.js|offline-store\.js|sync-engine\.js|vendor\/(?:yjs\.js|THIRD_PARTY_LICENSES\.txt)|workspace\.(?:js|css)|dispatch(?:\.svg|-(?:192|512)\.png)|manifest\.webmanifest|sw\.js)$/;
 const types = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', png: 'image/png', webmanifest: 'application/manifest+json', txt: 'text/plain; charset=utf-8' };
 function equal(a, b) {
     if (typeof a !== 'string' || typeof b !== 'string') return false;

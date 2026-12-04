@@ -5,8 +5,17 @@
     'use strict';
     const copy = C.clone, id = () => globalThis.crypto.randomUUID();
     const at = (object, path) => path.split('.').reduce((value, key) => value?.[key], object);
-    const groups = operation => operation.type === 'call.collaborate' ? operation.data.fields.map(field=>'field:'+operation.callId+':'+field.path) : operation.callId ? ['call:' + operation.callId] : operation.type === 'notes.update' ? ['notes'] : operation.type === 'board.patch' ? operation.data.fields.map(field => field.path.slice(0, 2).join(':')) : [operation.type];
+    const baseGroups = operation => operation.type === 'call.collaborate' ? operation.data.fields.map(field=>'field:'+operation.callId+':'+field.path) : operation.callId ? ['call:' + operation.callId] : operation.type === 'notes.update' ? ['notes'] : operation.type === 'board.patch' ? operation.data.fields.map(field => field.path.slice(0, 2).join(':')) : [operation.type];
+    const groups = (operation, event) => {
+        const keys = baseGroups(operation);
+        if (operation.type.startsWith('wheelchair.') || C.affectsWheelchairs(event, operation)) keys.push('wheelchairs');
+        return keys;
+    };
     function signature(event, operation) {
+        const base = baseSignature(event, operation);
+        return C.affectsWheelchairs(event, operation) ? JSON.stringify([base, event.wheelchairInventory?.revision || 0, event.status]) : base;
+    }
+    function baseSignature(event, operation) {
         if (['notes.update','board.patch','call.collaborate'].includes(operation.type)) return null;
         if (operation.type === 'call.create') return event.status;
         const call = event.calls.find(c => c.id === operation.callId);
@@ -63,7 +72,7 @@
     function project(state, user) {
         let event = copy(state.confirmed), audit = copy(state.audit || []); const blocked = new Set();
         for (const entry of state.queue) {
-            const keys = groups(entry.operation);
+            const keys = groups(entry.operation, event);
             if (entry.status === 'conflict') { keys.forEach(key => blocked.add(key)); continue; }
             if (keys.some(key => blocked.has(key)) || entry.operation.type === 'event.create') continue;
             try {
@@ -165,7 +174,7 @@
                 if(delta.revision<=state.confirmed.revision){accepted=true;return;}
                 if(delta.baseRevision!==state.confirmed.revision)return;
                 const event=state.confirmed;
-                Object.assign(event,copy(delta.meta||{}),{revision:delta.revision});if(delta.board)event.board=copy(delta.board);
+                Object.assign(event,copy(delta.meta||{}),{revision:delta.revision});if(delta.board)event.board=copy(delta.board);if(delta.wheelchairInventory)event.wheelchairInventory=copy(delta.wheelchairInventory);
                 for(const call of delta.calls||[]){const index=event.calls.findIndex(item=>item.id===call.id);if(index<0)event.calls.push(copy(call));else event.calls[index]=copy(call);}
                 const known=new Set((state.audit||[]).map(entry=>entry.id||entry.requestId));
                 for(const entry of delta.audit||[])if(!known.has(entry.id||entry.requestId))state.audit.push(copy(entry));
@@ -219,7 +228,7 @@
             const blocked = new Set(); let attempts = 0;
             while (attempts++ < 100) {
                 await this.reload(); blocked.clear();
-                const entry = this.state.queue.find(item => { const keys = groups(item.operation); if (item.status === 'conflict') { keys.forEach(key => blocked.add(key)); return false; }if(item.operation.callId&&item.operation.type!=='call.create'&&!this.state.confirmed.calls.some(call=>call.id===item.operation.callId)&&this.state.queue.some(entry=>entry.operation.type==='call.create'&&entry.operation.callId===item.operation.callId))return false;return !keys.some(key => blocked.has(key)); });
+                const entry = this.state.queue.find(item => { const keys = groups(item.operation, this.state.confirmed); if (item.status === 'conflict') { keys.forEach(key => blocked.add(key)); return false; }if(item.operation.callId&&item.operation.type!=='call.create'&&!this.state.confirmed.calls.some(call=>call.id===item.operation.callId)&&this.state.queue.some(entry=>entry.operation.type==='call.create'&&entry.operation.callId===item.operation.callId))return false;return !keys.some(key => blocked.has(key)); });
                 if (!entry) { this.status = this.state.queue.some(item => item.status === 'conflict') ? 'review' : 'synced'; this.emit(); return; }
                 // Persist the exact request before sending, so a lost response can be retried after reload.
                 await this.change(state => { const own = state.queue.find(item => item.requestId === entry.requestId); if (own && !own.body) own.body = own.operation.type === 'event.create' ? { requestId: own.requestId, id: this.eventId, occurredAt: own.at, ...own.operation.data } : { requestId: own.requestId, revision: state.confirmed.revision, operation: copy(own.operation), occurredAt: own.at }; });
