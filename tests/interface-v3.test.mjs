@@ -18,7 +18,7 @@ test('nine main fields retain their order and rows retain normal and fullscreen 
  const h=await harness(), id=await fresh(h), r=row(h,id);
  assert.deepEqual(h.document.querySelector('.dispatch-call-table thead').querySelectorAll('th').map(x=>x.textContent).slice(1,10),['Reporting party','Location','Unit','Response','Age','Sex','CC / Notes','Nature of call','Resolution']);
  assert.equal(r.querySelectorAll('time').length,0); assert.equal(r.querySelectorAll('[data-call-field="postId"]').length,0);
- h.run('setDispatchMode(true)'); assert.equal(h.el('call-dock').parentElement.id,'venue-content'); assert.equal(row(h,id),r);
+ h.run('setDispatchMode(true)'); assert.equal(h.el('call-dock').parentElement.className,'workspace-shell'); assert.equal(row(h,id),r);
  h.run('setDispatchMode(false)'); assert.ok(h.el('call-dock').parentElement.classList.contains('workspace-shell')); assert.equal(row(h,id),r);
 });
 test('response stages keep a first-team timer and only Main Medical arrival moves the marker',async()=>{

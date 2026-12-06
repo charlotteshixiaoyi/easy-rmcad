@@ -36,7 +36,7 @@ test('More stays compact and only Activity history opens a timestamp popup',asyn
 test('Resources excludes this call responder and lists color, call sign, and current map place only',async()=>{
  const h=await harness(),id=await fresh(h);await dispatch(h,id);await row(h,id).querySelector('[data-row-resources]').fire('click').done;
  const select=panel(h,id,'resource').querySelector('[data-resource-team]');assert.equal(select.querySelector('[value="t_training_2"]'),null);
- assert.equal(select.querySelector('[value="t_training_1"]').textContent,'🔴 TRAIN-1: 1st floor Polk');assert.equal(select.querySelector('[value="t_training_3"]').textContent,'🔴 TRAIN-3: 1st floor Grove');
+ assert.equal(select.querySelector('[value="t_training_1"]').textContent,'🔴 TRAIN-1: 1st floor Polk');assert.equal(select.querySelector('[value="t_training_3"]').textContent,'🟡 TRAIN-3: 1st floor Grove');
  h.run("moveTeam('t_training_1','venue-2-grove')");assert.equal(select.querySelector('[value="t_training_1"]').textContent,'🔴 TRAIN-1: 2nd floor Grove');
  const other=await fresh(h);await row(h,other).querySelector('[data-row-resources]').fire('click').done;assert.ok(panel(h,other,'resource').querySelector('[data-resource-team] [value="t_training_2"]'));
  const own=panel(h,id,'resource');select.value='t_training_2';await change(own.querySelector('[data-resource-needed]'),'Wheelchair');await own.querySelector('form').fire('submit').done;assert.equal(event(h).calls.find(c=>c.id===id).resourceTasks.length,0);

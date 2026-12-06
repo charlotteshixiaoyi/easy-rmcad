@@ -26,15 +26,15 @@ async function sharedFixture({beforeAction}={}){
     return {h,row,clock,apply,requests,get event(){return event},refresh:async()=>{await h.tick();await settle()},reload:async()=>{const next=await harness(fetcher,{clock,offlineStore:h.offlineStore});await settle();return next}};
 }
 
-test('the compact header holds show context; team and post controls sit beside wheelchair tracking',async()=>{
+test('the header groups show setup while wheelchair management stays beside the calls',async()=>{
     const h=await harness(),header=h.document.querySelector('.masthead');
     assert.equal(header.querySelector('h1').textContent,h.training.events[0].name);
     for(const id of ['pacific-time','connection-state','shows-home','event-menu'])assert.ok(header.contains(h.el(id)));
     for(const id of ['event-year','new-event'])assert.ok(h.el('event-menu').contains(h.el(id)),id);
     const setup=h.document.querySelector('.board-setup-menu'),heading=h.el('wheelchair-summary').parentElement;
-    assert.equal(heading.children[heading.children.indexOf(h.el('wheelchair-summary'))+1],setup);
-    assert.equal(h.el('event-menu').contains(setup),false);
-    for(const id of ['team-form','location-form','edit-posts-toggle'])assert.ok(setup.contains(h.el(id)),id);
+    assert.equal(header.contains(setup),true);assert.equal(heading.contains(setup),false);
+    assert.equal(h.el('event-menu').contains(setup),false);assert.equal(setup.querySelector('summary').textContent,'Setup');
+    for(const id of ['team-form','location-form','setup-wheelchair-form'])assert.ok(setup.contains(h.el(id)),id);assert.ok(h.el('event-menu').contains(h.el('edit-posts-toggle')));
     assert.equal(h.document.querySelector('.event-strip').hidden,true);
     assert.equal(h.el('workspace-banner').hidden,true);assert.equal(h.el('connection-state').textContent,'Training');
     h.el('newTeamInput').value='NEW-4';await h.el('team-form').fire('submit').done;

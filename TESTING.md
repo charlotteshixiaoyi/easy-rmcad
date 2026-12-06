@@ -21,7 +21,7 @@ Run `npm run dev` and open http://localhost:8080.
 
 - Check that entry opens the Shows menu with show name, venue, date, and Dispatch. Filter by preset and custom venues, open a show, and return using Shows. Check top navigation and Log out in shared mode. Create shows using each preset venue and a custom venue.
 - Check the Calls toolbar, Level, and all call columns at your normal laptop width and in fullscreen.
-- Check that the compact header shows the current show, venue, clock, save state, and navigation. Open Event tools to change show or year and create an event. Use Add teams or posts beside wheelchair tracking. Check both themes and fullscreen.
+- Check that the compact header shows the current show, venue, clock, save state, and navigation. Use Admin tools to change show or year and create a show. Use Add units / posts for new units, posts, and wheelchair counts. Admin tools retains show details and existing-unit management and matches the Setup button's font and box. Select units from the board, map, list, and roster; each should open the same controls without changing records. Check both themes and that Board and Map remain available in fullscreen.
 - Edit the event venue from Bill Graham to another venue. The map tab should disappear and fullscreen should keep the board. Restore Bill Graham and confirm the map is available.
 - Create a call, assign a unit, and advance it through arrival at Main Medical. The marker should move to Main Medical. Clear unit should leave blue In clinic care while making the unit available.
 - Activate 911 with no EMS details entered. It should stay in place. Click 911 to show or hide Transport destination, EMS agency, and Responding apparatus/unit directly under the call.
@@ -74,3 +74,13 @@ existing default widths and overflow rules. The compact header is shared by both
 The automated card check verifies field names, table roles, editing, saved values,
 and row identity across filters. Actual device rendering still needs the browser
 review above.
+
+- Check desktop fullscreen at 1440×900 and 1280×720: the page should fit the viewport while long lists scroll inside their panels. Use normal page scrolling on small screens.
+- Attach multiple units through the + beside a dispatched unit. Each team must keep its own post while sharing response status, corrections and transport. Manually moving one unit must leave the others at their posts. Clinic arrival must place the whole group at Main Medical; a team attached after clinic arrival must appear there too. External transport arrival must preserve each unit's post. Check group clearing, detaching one unit, offline reload, and shared updates. The group must not allocate extra wheelchairs.
+
+- In Map view and fullscreen, open Add units / posts and verify Add post is visible and functional.
+- Verify + opens the colored unit dropdown without a modal, unavailable units cannot be selected, and the minus beside an attached team frees only that team. Test keyboard search and Escape in fullscreen.
+- Verify transport and early wheelchair clearing use anchored dropdowns. Cancel must leave records and inventory unchanged. Resource tasks are yellow; transport is orange.
+- With zero wheelchair stock, choose Wheelchair in the transport dropdown and click Set up wheelchair tracking. Setup must stay open with the clinic count focused. Save counts, reopen transport, and select a chair. Saving setup must not start transport by itself.
+- Open the ? beside Units in normal and fullscreen views. It must explain posting locations, attached teams, clinic arrival, and clearing. Escape must close the help and keep fullscreen active.
+- Select a cleared team and use the gray Out of service button beside Start meal break. It must remove the unit from the board, map and unit list, keep its past call records, and stay removed after reload. Units with active responses or resource tasks and read-only users cannot use this action. Check both themes and button wrapping in the sidebar.

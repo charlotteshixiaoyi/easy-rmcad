@@ -9,6 +9,11 @@
             if (!original || original.schemaVersion !== 1 || !Array.isArray(original.calls)) throw Error('Invalid event.');
             if (!Number.isSafeInteger(context.now) || context.now <= 0 || !context.actor) throw Error('Invalid action context.');
             if (!operation || typeof operation.type !== 'string') throw Error('Invalid action.');
+            if (['call.progress', 'call.correctStage', 'call.release'].includes(operation.type) && operation.data?.teamId && !operation.data.detachOnly) {
+                const call = original.calls.find(c => c.id === operation.callId);
+                const lead = call && Core.responseGroup(call, operation.data.teamId).find(a => !a.attachedToTeamId);
+                if (lead) operation = { ...operation, data: { ...operation.data, teamId: lead.teamId } };
+            }
             if (operation.wheelchairRequestId != null && (typeof operation.wheelchairRequestId !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(operation.wheelchairRequestId))) throw Error('Invalid wheelchair request identifier.');
             if (!['supervisor', 'dispatcher'].includes(context.role)) throw Error('This account has view-only access.');
             let state = W.normalize(original.wheelchairInventory);
@@ -24,6 +29,7 @@
             } else result = Core.applyOperation(original, operation, context);
             const data = operation.data || {}, call = result.event.calls.find(c => c.id === operation.callId || c.id === data.callId);
             const before = original.calls.find(c => c.id === operation.callId), teamId = data.teamId || (before && Core.assigned(before)[0]?.teamId);
+            const responseIds = operation.data?.detachOnly ? [teamId] : before && teamId ? Core.responseGroup(before, teamId).map(a => a.teamId) : [];
             const validTeam = id => { if (!result.event.board.teams.some(t => t.id === id)) throw Error('Choose a team from this show.'); };
             const validCall = () => { if (!call || !Core.active(call)) throw Error('Choose an open call.'); };
             const completeTask = c => {
@@ -65,18 +71,19 @@
                     else for (const c of W.transportChairs(state, call.id, teamId)) W.releaseChair(state, c.id, 'Transport changed to ' + data.transportMode);
                     const assignment = Core.assigned(call).find(a => a.teamId === teamId); if (assignment) assignment.transportMode = data.transportMode;
                 }
-                if (data.stage === 'arrived') for (const id of (data.teamId ? [data.teamId] : Core.assigned(call).map(a => a.teamId))) W.arrive(state, call.id, id, call.assignments.find(a => a.teamId === id)?.destination || Core.effectiveDestination(call));
+                if (data.stage === 'arrived') for (const id of (data.teamId ? responseIds : Core.assigned(call).map(a => a.teamId))) W.arrive(state, call.id, id, call.assignments.find(a => a.teamId === id)?.destination || Core.effectiveDestination(call));
             } else if (operation.type === 'call.release') {
-                for (const c of W.allForCall(state, call.id).filter(c => c.teamId === teamId && c.purpose === 'response')) {
+                for (const c of W.allForCall(state, call.id).filter(c => responseIds.includes(c.teamId) && c.purpose === 'response')) {
                     if (c.location === 'clinic' || ['clinic','table'].includes(data.wheelchairDisposition)) completeTask(c);
                 }
-                W.clearTeam(state, call.id, teamId, data.wheelchairDisposition || 'patient');
+                for (const id of responseIds) W.clearTeam(state, call.id, id, data.wheelchairDisposition || 'patient');
             }
             else if (['call.cancel', 'call.close'].includes(operation.type)) W.releaseCall(state, call.id, operation.type === 'call.cancel' ? 'Call cancelled' : 'Call closed');
             else if (operation.type === 'call.resource.complete') W.completeDelivery(state, data.taskId, Core.assigned(call)[0]?.teamId);
             for (const c of state.chairs) if (c.teamId && !result.event.board.teams.some(t => t.id === c.teamId)) { c.lastTeamId = c.teamId; c.teamId = null; c.version++; }
             if (requestId && (custom || state.revision !== (original.wheelchairInventory?.revision || 0))) state.requests = [...state.requests, requestId].slice(-128);
             result.event.wheelchairInventory = W.validate(state); result.audit.revision = result.event.revision;
+            result.event = Core.normalizeEvent(result.event);
             if (custom) result.audit.message = state.history[0]?.message || 'Updated wheelchair inventory';
             return result;
         }
@@ -87,9 +94,11 @@
             if (operation.type === 'call.resource.add' && String(data.resource).toLowerCase() === 'wheelchair') return true;
             if (operation.type === 'call.resource.complete') return state.chairs.some(c => c.taskId === data.taskId && c.status === 'in-use');
             const chairs = W.allForCall(state, operation.callId);
+            const call = event.calls.find(c => c.id === operation.callId);
+            const responseIds = data.detachOnly ? [data.teamId] : call ? Core.responseGroup(call, data.teamId).map(a => a.teamId) : [];
             if (['call.cancel','call.close'].includes(operation.type)) return chairs.length > 0;
-            if (['call.progress','call.correctStage'].includes(operation.type)) return data.transportMode === 'wheelchair' || chairs.some(c => !data.teamId || c.teamId === data.teamId || data.stage === 'transporting');
-            if (operation.type === 'call.release') return chairs.some(c => c.teamId === data.teamId);
+            if (['call.progress','call.correctStage'].includes(operation.type)) return data.transportMode === 'wheelchair' || chairs.some(c => !data.teamId || responseIds.includes(c.teamId) || data.stage === 'transporting');
+            if (operation.type === 'call.release') return chairs.some(c => responseIds.includes(c.teamId));
             return false;
         }
         return { ...Core, applyOperation, affectsWheelchairs,

@@ -27,8 +27,12 @@ npm run setup:manager -- manager
 npm start
 ```
 
-Open [http://127.0.0.1:8080](http://127.0.0.1:8080). Setup prints a temporary password; the first sign-in asks you to choose a new one. Create a show, add accounts through **Manage users**, and add units or posts through **Event tools → Add teams or posts**.
+Open [http://127.0.0.1:8080](http://127.0.0.1:8080). Setup prints a temporary password; the first sign-in asks you to choose a new one. Create a show, add accounts through **Manage users**, and add units or posts through **Add units / posts** beside the unit board.
 
+
+Select any unit on the board, map, unit list, or setup roster to use the same status, location, assignment, and meal-break controls. **Board** and **Map** stay available in fullscreen. Use **Add units / posts** beside the board for new units, posts, and wheelchair counts. Use **Admin tools** for show details, existing-unit management, exports, and display settings. **Start a call** is the red primary action in Unit controls. Resource tasks use yellow; transport uses orange. Desktop fullscreen keeps the page within the viewport, with overflow inside the call list, board, and unit list. Use the **+** beside an assigned unit to attach additional teams or a supervisor; attached teams share response status and keep their own posting locations. Recording clinic arrival places the whole response group at Main Medical, including teams attached after arrival. Clear the response together, or use the **minus** beside an attached unit to detach and free it. Clearing or detaching preserves the displayed post. Use **Move to** to change a unit's post. The **?** beside **Units** explains these rules. The **+** opens a colored unit dropdown, and transport methods open in a dropdown beside the response control. **Set up wheelchair tracking** in the transport dropdown opens Setup so counts can be saved before choosing transport again.
+
+The gray **Out of service** button beside **Start meal break** removes a team from the active board and map while preserving its past call records. Clear any active call or resource task first. The location help also explains that original posts stay visible during a response, teams can be reposted after clearing clinic, and **Move to** or dragging changes a unit's post.
 
 ## Training and builds
 

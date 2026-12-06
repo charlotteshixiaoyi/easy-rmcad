@@ -70,8 +70,43 @@
     const active = call => !['closed', 'cancelled'].includes(call.stage);
     const assigned = call => (call.assignments || []).filter(a => a.releasedAt === null);
     const activeTasks = call => (call.resourceTasks || []).filter(task => task.completedAt === null);
+    function responseGroup(call, teamId) {
+        const responders = assigned(call), selected = responders.find(a => a.teamId === teamId);
+        if (!selected) return [];
+        const leadId = selected.attachedToTeamId || selected.teamId;
+        return responders.filter(a => a.teamId === leadId || a.attachedToTeamId === leadId);
+    }
+    function attachedLeader(event, teamId) {
+        for (const call of event.calls.filter(active)) {
+            const assignment = assigned(call).find(a => a.teamId === teamId && a.attachedToTeamId);
+            if (assignment) return assignment.attachedToTeamId;
+        }
+        return null;
+    }
+    function syncAttachedTeams(event, targetBoard = event.board) {
+        const groups = new Map();
+        for (const call of event.calls.filter(active)) for (const assignment of assigned(call)) if (assignment.attachedToTeamId) {
+            const lead = assigned(call).find(a => a.teamId === assignment.attachedToTeamId && !a.attachedToTeamId);
+            if (!lead || lead.teamId === assignment.teamId) fail('An attached unit needs an active original unit on the same call.');
+            if (workForTeam(event, assignment.teamId).length !== 1) fail('An attached unit cannot have separate assignments.');
+            if (lead.destination) assignment.destination = lead.destination;
+            if (lead.transportMode) assignment.transportMode = lead.transportMode;
+            if (!groups.has(lead.teamId)) groups.set(lead.teamId, new Set([lead.teamId]));
+            groups.get(lead.teamId).add(assignment.teamId);
+        }
+        for (const [leadId, ids] of groups) {
+            const lead = targetBoard.teams.find(t => t.id === leadId);
+            if (!lead) fail('The original unit is missing from this response group.');
+            const members = [...ids].map(id => targetBoard.teams.find(t => t.id === id));
+            if (members.some(team => !team)) fail('Clear the response group before removing one of its units.');
+            for (const member of members) {
+                // Attachments share response status; posting locations remain independent.
+                member.status = lead.status; member.statusSince = lead.statusSince;
+            }
+        }
+    }
     const TEAM_LABELS = { roaming: 'Available', dispatched: 'Dispatched', onscene: 'On scene', availableonscene: 'Available on scene', transporting: 'Transporting', transportarrived: 'Transport arrived', atclinic: 'At Main Medical', resource: 'Resource task', break: 'Break', offduty: 'Off duty' };
-    const colorForStatus = status => ['atclinic', 'transportarrived'].includes(status) ? 'blue' : status === 'transporting' ? 'amber' : ['dispatched', 'onscene', 'resource', 'enroute'].includes(status) ? 'red' : 'green';
+    const colorForStatus = status => ['atclinic', 'transportarrived'].includes(status) ? 'blue' : status === 'resource' ? 'yellow' : status === 'transporting' ? 'amber' : ['dispatched', 'onscene', 'enroute'].includes(status) ? 'red' : 'green';
     function effectiveDestination(call) { return call.timestamps?.emsRequested ? call.ems?.destination || '' : 'Main Medical'; }
     function workForTeam(event, teamId) {
         const work = [];
@@ -94,7 +129,9 @@
     function teamState(event, teamOrId) {
         const team = typeof teamOrId === 'string' ? event.board.teams.find(t => t.id === teamOrId) : teamOrId;
         if (!team) return { color: 'green', status: 'roaming', label: 'Available', responseCount: 0, resourceCount: 0, occupied: false };
-        const work = workForTeam(event, team.id), status = work.length ? workloadStatus(work) : team.status;
+        const work = workForTeam(event, team.id), leadId = attachedLeader(event, team.id), lead = leadId && event.board.teams.find(t => t.id === leadId);
+        const leadWork = lead ? workForTeam(event, lead.id) : null;
+        const status = lead ? leadWork.length ? workloadStatus(leadWork) : lead.status : work.length ? workloadStatus(work) : team.status;
         return { color: colorForStatus(status), status, label: TEAM_LABELS[status] || status, responseCount: work.filter(w => w.type === 'response').length, resourceCount: work.filter(w => w.type === 'resource').length, occupied: work.length > 0 };
     }
     function setUnit(team, status, now) {
@@ -136,6 +173,7 @@
             }
         }
         for (const team of event.board.teams) if (workForTeam(event, team.id).length) reconcileTeam(event, team.id, event.updatedAt || event.createdAt);
+        syncAttachedTeams(event);
         return event;
     }
 
@@ -145,6 +183,7 @@
     function assign(event, call, teamId, now) {
         const team = event.board.teams.find(t => t.id === teamId);
         if (!team) fail('Choose a unit from the current roster.');
+        if (attachedLeader(event, team.id)) fail('This unit is attached to another unit. Use the original unit to manage its response.');
         if (assigned(call).some(a => a.teamId === team.id)) fail(`${team.name} already responds to this call.`);
         call.assignments.push({ teamId: team.id, name: team.name, assignedAt: now, releasedAt: null, stage: 'dispatched', stageSince: now, history: [{ stage: 'dispatched', at: now }], timestamps: { dispatched: now, onscene: null, transporting: null, arrived: null } });
         if (call.stage === 'pending') call.stage = 'dispatched';
@@ -217,6 +256,7 @@
                 if (nextTeam.status !== team.status) fail(`Use the call or Resources controls to change ${team.name}'s active work.`);
                 if (nextTeam.mealBreak?.returnedAt === null && team.mealBreak?.returnedAt !== null) fail(`Complete ${team.name}'s active assignments before starting a break.`);
             }
+            syncAttachedTeams(event, nextBoard);
             const changes = [];
             for (const t of nextBoard.teams) {
                 const before = event.board.teams.find(x => x.id === t.id);
@@ -283,8 +323,31 @@
                 details = { before: callFields(call), after: next };
                 Object.assign(call, next); message = `Updated details for call #${call.number}`;
             } else if (operation.type === 'call.assign') {
-                const team = assign(event, call, input.teamId, now);
-                message = `Assigned ${team.name} to call #${call.number}`;
+                if (input.attachToTeamId) {
+                    const group = responseGroup(call, input.attachToTeamId), lead = group.find(a => !a.attachedToTeamId);
+                    if (!lead) fail('Choose an original unit that is still responding to this call.');
+                    const ids = Array.isArray(input.teamIds) ? input.teamIds : [input.teamId];
+                    if (!ids.length || ids.length > 299 || new Set(ids).size !== ids.length) fail('Choose one or more different units to attach.');
+                    const attached = [];
+                    for (const id of ids) {
+                        const team = event.board.teams.find(t => t.id === id);
+                        if (!team || workForTeam(event, id).length || !['roaming','availableonscene'].includes(team.status) || team.mealBreak?.returnedAt === null) fail('Choose available units without other assignments or an active meal break.');
+                        assign(event, call, id, now);
+                        const assignment = assigned(call).find(a => a.teamId === id);
+                        assignment.attachedToTeamId = lead.teamId; assignment.stage = lead.stage; assignment.stageSince = now;
+                        assignment.history = [{ stage: 'dispatched', at: now, actor: context.actor, attachedToTeamId: lead.teamId }];
+                        if (lead.stage !== 'dispatched') assignment.history.push({ stage: lead.stage, at: now, actor: context.actor, attachedToTeamId: lead.teamId });
+                        assignment.timestamps[lead.stage] = now;
+                        if (lead.destination) assignment.destination = lead.destination;
+                        if (lead.transportMode) assignment.transportMode = lead.transportMode;
+                        reconcileTeam(event, id, now); attached.push(team.name);
+                    }
+                    details = { originalTeamId: lead.teamId, attachedTeamIds: ids };
+                    message = `Attached ${attached.join(', ')} to ${lead.name} on call #${call.number}`;
+                } else {
+                    const team = assign(event, call, input.teamId, now);
+                    message = `Assigned ${team.name} to call #${call.number}`;
+                }
             } else if (operation.type === 'call.reassign') {
                 const from = assigned(call).find(a => a.teamId === input.fromTeamId);
                 if (!from) fail('This assignment changed. Review the current unit before reassigning.');
@@ -293,14 +356,16 @@
             } else if (operation.type === 'call.release') {
                 const assignment = assigned(call).find(a => a.teamId === input.teamId);
                 if (!assignment) fail('Unit is not assigned to this call.');
-                release(event, call, input.teamId, now, input.availableOnScene ? 'availableonscene' : 'roaming');
-                message = `Released ${assignment.name} from call #${call.number}`;
+                if (input.detachOnly && !assignment.attachedToTeamId) fail('Only an attached unit can be detached from the response group.');
+                const group = input.detachOnly ? [assignment] : responseGroup(call, input.teamId);
+                for (const member of group) release(event, call, member.teamId, now, input.availableOnScene ? 'availableonscene' : 'roaming');
+                message = `${input.detachOnly ? 'Detached' : 'Released'} ${group.map(a => a.name).join(', ')} from call #${call.number}`;
             } else if (operation.type === 'call.progress' || operation.type === 'call.correctStage') {
                 const stage = choice(input.stage, ['dispatched', 'onscene', 'transporting', 'arrived'], 'response stage');
                 if (!assigned(call).length) fail('Assign a unit before updating the response stage.');
-                const targets = input.teamId ? assigned(call).filter(a => a.teamId === input.teamId) : assigned(call);
+                const targets = input.teamId ? responseGroup(call, input.teamId) : assigned(call);
                 if (!targets.length) fail('The selected unit is not assigned to this call.');
-                if (!input.teamId && targets.length > 1 && operation.type !== 'call.correctStage') fail('Choose the responding unit when more than one unit is assigned.');
+                if (!input.teamId && new Set(targets.map(a => a.attachedToTeamId || a.teamId)).size > 1 && operation.type !== 'call.correctStage') fail('Choose the responding unit when more than one unit is assigned.');
                 if (operation.type === 'call.correctStage') text(input.reason, 'Correction reason', 200, true);
                 else for (const a of targets) {
                     if (STAGE_ORDER.indexOf(stage) <= STAGE_ORDER.indexOf(a.stage)) fail('Use Correct response status to record a correction.');
@@ -328,6 +393,7 @@
             } else if (operation.type === 'call.resource.add') {
                 const team = event.board.teams.find(t => t.id === input.teamId);
                 if (!team) fail('Choose a supporting team from the roster.');
+                if (attachedLeader(event, team.id)) fail('Assign resources to the original unit while these units are attached.');
                 const resource = text(input.resource, 'Resource needed', 100, true);
                 const id = operation.taskId || context.newId;
                 if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{5,100}$/.test(id) || call.resourceTasks.some(t => t.id === id)) fail('Invalid resource task identifier.');
@@ -367,6 +433,7 @@
                 after.sharedFields||={};after.sharedFields[path]=Fields.replace(before,path,valueAt(after,path),(operation.editId||context.operationId||context.newId||context.actor+':'+now)+':'+path);
             }
         }
+        syncAttachedTeams(event);
         event.revision++; event.updatedAt = now;
         return { event, audit: { at: now, actor: context.actor, role, type: operation.type, callId, message, revision: event.revision, ...(details ? { details } : {}) } };
     }
@@ -386,9 +453,11 @@
                 for (const a of c.assignments) {
                     if (typeof a.teamId !== 'string' || typeof a.name !== 'string' || !Number.isSafeInteger(a.assignedAt) || (a.releasedAt !== null && (!Number.isSafeInteger(a.releasedAt) || a.releasedAt < a.assignedAt))) fail('Invalid assignment.');
                     if (a.stage && !['dispatched', 'enroute', 'onscene', 'transporting', 'arrived'].includes(a.stage)) fail('Invalid unit response stage.');
+                    if (a.attachedToTeamId != null && (typeof a.attachedToTeamId !== 'string' || a.attachedToTeamId === a.teamId)) fail('Invalid attached unit.');
                     if (a.releasedAt === null) {
                         if (!active(c) || busyUnits.has(a.teamId) || !e.board.teams.some(t => t.id === a.teamId)) fail('Invalid active unit assignment.');
                         busyUnits.add(a.teamId);
+                        if (a.attachedToTeamId && !assigned(c).some(lead => lead.teamId === a.attachedToTeamId && !lead.attachedToTeamId)) fail('Attached unit has no active original unit.');
                     }
                 }
                 const taskIds = new Set();
@@ -399,8 +468,9 @@
                 }
                 if (c.number >= e.nextCallNumber) fail('Invalid next call number.');
             }
+            for (const call of e.calls.filter(active)) for (const assignment of assigned(call)) if (assignment.attachedToTeamId && workForTeam(e, assignment.teamId).length !== 1) fail('An attached unit cannot have separate assignments.');
         }
         return clone(input);
     }
-    return { REPORTERS, NATURES, RESOURCES, SEXES, UNIT_STATUSES, STAGES, STAGE_ORDER, createEvent, applyOperation, validateBackup, metadata, board, active, assigned, activeTasks, linkedCall, workForTeam, teamState, effectiveDestination, normalizeEvent, clone };
+    return { REPORTERS, NATURES, RESOURCES, SEXES, UNIT_STATUSES, STAGES, STAGE_ORDER, createEvent, applyOperation, validateBackup, metadata, board, active, assigned, activeTasks, responseGroup, linkedCall, workForTeam, teamState, effectiveDestination, normalizeEvent, clone };
 });

@@ -28,7 +28,7 @@ test('toolbar keeps call controls available and level follows unit availability 
     await h.click('[data-call-filter="open"]');
     assert.equal(row.hidden, false);
     await h.el('dispatch-mode-toggle').fire('click').done;
-    assert.equal(h.el('call-dock').parentElement.id, 'venue-content');
+    assert.equal(h.el('call-dock').parentElement.className, 'workspace-shell');
     assert.equal(h.el('call-dock').querySelector('.dispatch-level'), meter);
     await h.el('dispatch-mode-toggle').fire('click').done;
     await h.run("updateStatus('t_training_2', 'roaming')");

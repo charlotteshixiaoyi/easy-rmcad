@@ -19,7 +19,7 @@
     "build:standalone": "node scripts/build-browser.mjs && python3 scripts/build-standalone.py",
     "test:offline": "node --test tests/offline-sync.test.mjs tests/offline-workspace.test.mjs tests/storage-persistence.test.mjs",
     "test:search": "node --test tests/searchable-calls.test.mjs",
-    "test:controls": "node --test tests/call-controls.test.mjs",
+    "test:controls": "node --test tests/call-controls.test.mjs tests/navigation.test.mjs tests/attached-units.test.mjs tests/inline-controls.test.mjs",
     "backup:database": "node --env-file-if-exists=.env scripts/backup-database.mjs",
     "test:menu": "node --test tests/show-menu.test.mjs",
     "test:collaboration": "node --test tests/header-collaboration.test.mjs tests/live-fields.test.mjs tests/live-api.test.mjs"

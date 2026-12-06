@@ -35,21 +35,21 @@ test('finishing only the red assignment leaves another blue assignment intact',(
 });
 test('a resource task occupies its supporting team and completion releases only that task',()=>{
  const f=fixture(),id=f.call();f.op('call.resource.add',{teamId:'t2',resource:'Wheelchair'},id);
- const task=f.event.calls[0].resourceTasks[0];assert.equal(C.teamState(f.event,'t2').color,'red');assert.equal(task.completedAt,null);
+ const task=f.event.calls[0].resourceTasks[0];assert.equal(C.teamState(f.event,'t2').color,'yellow');assert.equal(task.completedAt,null);
  f.op('call.resource.complete',{taskId:task.id},id);assert.equal(C.teamState(f.event,'t2').color,'green');assert.ok(f.event.calls[0].resourceTasks[0].completedAt);
 });
 test('resource tasks can be given to blue or red teams without clearing their calls',()=>{
  const f=fixture(),first=f.call('t1');f.blue(first,'t1');const second=f.call();
  f.op('call.resource.add',{teamId:'t1',resource:'Custom response bag'},second);
  assert.equal(C.teamState(f.event,'t1').color,'blue');assert.equal(C.teamState(f.event,'t1').resourceCount,1);
- f.op('call.close',{},first);assert.equal(C.teamState(f.event,'t1').color,'red');
+ f.op('call.close',{},first);assert.equal(C.teamState(f.event,'t1').color,'yellow');
  const task=f.event.calls[1].resourceTasks[0];f.op('call.resource.complete',{taskId:task.id},second);assert.equal(C.teamState(f.event,'t1').color,'green');
  const third=f.call('t1');f.op('call.resource.add',{teamId:'t1',resource:'O2'},second);const next=f.event.calls[1].resourceTasks.at(-1);
  f.op('call.resource.complete',{taskId:next.id},second);assert.equal(C.teamState(f.event,'t1').color,'red');assert.equal(C.assigned(f.event.calls.find(c=>c.id===third)).length,1);
 });
 test('multiple resource tasks are independent and their records survive completion',()=>{
  const f=fixture(),id=f.call();f.op('call.resource.add',{teamId:'t1',resource:'Wheelchair'},id);f.op('call.resource.add',{teamId:'t1',resource:'AED'},id);
- const first=f.event.calls[0].resourceTasks[0];f.op('call.resource.complete',{taskId:first.id},id);assert.equal(C.teamState(f.event,'t1').color,'red');
+ const first=f.event.calls[0].resourceTasks[0];f.op('call.resource.complete',{taskId:first.id},id);assert.equal(C.teamState(f.event,'t1').color,'yellow');
  const second=f.event.calls[0].resourceTasks[1];f.op('call.resource.complete',{taskId:second.id},id);assert.equal(C.teamState(f.event,'t1').color,'green');assert.equal(f.event.calls[0].resourceTasks.length,2);
 });
 test('status timers use a resettable stage start and retain exact first times and history',()=>{

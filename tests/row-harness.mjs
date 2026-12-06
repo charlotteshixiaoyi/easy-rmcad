@@ -61,8 +61,9 @@ export async function harness(fetcher, options = {}) {
     Object.getPrototypeOf(document.body.classList).toggle = function (name, force) { const value = force ?? !this.contains(name); this[value ? 'add' : 'remove'](name); return value; };
     document.documentElement = document.querySelector('html'); document.readyState = 'complete'; document.createElementNS = (_ns, tag) => document.createElement(tag);
     if (!options.manualWheelchairs) document.autoWheelchairPrompts = async () => {
-        const popup = document.getElementById('wheelchair-dialog');
-        if (!popup?.open) return;
+        const modal = document.getElementById('wheelchair-dialog'), dropdown = document.getElementById('dispatch-action-dropdown');
+        const popup = modal?.open ? modal : dropdown && !dropdown.hidden ? dropdown : null;
+        if (!popup) return;
         const form = popup.querySelector('#wc-transport-form, #wc-resource-form, #wc-clear-form');
         if (!form) return;
         document.finishingWheelchairPrompt = true;

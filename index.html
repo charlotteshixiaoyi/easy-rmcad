@@ -10,19 +10,19 @@
     <link rel="apple-touch-icon" href="./dispatch-192.png">
     <link rel="manifest" href="./manifest.webmanifest">
     <script src="./appearance.js?v=28"></script>
-    <link rel="stylesheet" href="./board.css?v=35">
-    <script src="./board.js?v=36" defer></script>
-    <link rel="stylesheet" href="./workspace.css?v=24">
+    <link rel="stylesheet" href="./board.css?v=36">
+    <script src="./board.js?v=39" defer></script>
+    <link rel="stylesheet" href="./workspace.css?v=29">
     <script src="./vendor/yjs.js?v=1" defer></script>
     <script src="./note-crdt.js?v=1" defer></script>
     <script src="./shared-fields.js?v=1" defer></script>
     <script src="./wheelchair-model.js?v=1" defer></script>
-    <script src="./wheelchair-dispatch.js?v=1" defer></script>
-    <script src="./dispatch-core.js?v=9" defer></script>
+    <script src="./wheelchair-dispatch.js?v=2" defer></script>
+    <script src="./dispatch-core.js?v=12" defer></script>
     <script src="./offline-store.js?v=1" defer></script>
-    <script src="./sync-engine.js?v=4" defer></script>
+    <script src="./sync-engine.js?v=5" defer></script>
     <script src="./live-board.js?v=1" defer></script>
-    <script src="./workspace.js?v=25" defer></script>
+    <script src="./workspace.js?v=30" defer></script>
 </head>
 <body class="is-show-menu">
     <header class="masthead">
@@ -45,7 +45,7 @@
     </header>
     <main class="wrap">
         <section class="action-bar board-setup-strip" aria-labelledby="board-setup-title">
-            <div class="board-setup-heading"><h2 id="board-setup-title">Add teams or posts</h2><span id="save-indicator" role="status" hidden></span><button type="button" id="edit-posts-toggle" class="setup-edit-button" aria-pressed="false" aria-controls="field-locations">Edit posts</button></div>
+            <div class="board-setup-heading"><h2 id="board-setup-title">Units and posts</h2><span id="save-indicator" role="status" hidden></span><button type="button" id="edit-posts-toggle" class="setup-edit-button" aria-pressed="false" aria-controls="field-locations">Edit posts</button></div>
             <div class="board-add-controls">
                 <form class="controls" id="team-form">
                     <div class="input-field">
@@ -70,14 +70,14 @@
             <p id="form-error" class="form-error" role="alert" hidden></p>
         </section>
         <div class="view-tabs" role="tablist" aria-label="Dispatch view">
-            <button type="button" id="dispatch-tab" class="view-tab" role="tab" aria-selected="true" aria-controls="dispatch-panel">Dispatch board</button>
-            <button type="button" id="venue-tab" class="view-tab" role="tab" aria-selected="false" aria-controls="venue-panel" tabindex="-1"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>Venue 3D</button>
+            <button type="button" id="dispatch-tab" class="view-tab" role="tab" aria-selected="true" aria-controls="dispatch-panel">Board</button>
+            <button type="button" id="venue-tab" class="view-tab" role="tab" aria-selected="false" aria-controls="venue-panel" tabindex="-1">Map</button>
         </div>
         <div id="dispatch-panel" role="tabpanel" aria-labelledby="dispatch-tab">
         <div class="main-layout">
             <section class="zone-container" id="field-zone" aria-labelledby="field-title">
                 <div class="zone-title">
-                    <h2 id="field-title">Unit Field Locations</h2>
+                    <h2 id="field-title">Field units</h2>
                     <span class="team-count" id="field-count">0 units</span>
                 </div>
                 <div id="field-locations" class="field-locations"></div>
@@ -109,13 +109,16 @@
                 <div class="venue-map-card">
                     <div class="venue-map-toolbar">
                         <div id="venue-levels" class="venue-levels" role="group" aria-label="Show venue level"></div>
-                        <label class="pit-side-control" for="map-pit-side">Pit<select id="map-pit-side" class="pit-side-select"><option value="stage-left">Stage left: Polk</option><option value="stage-right">Stage right: Larkin</option></select></label>
-                        <details class="additional-locations" id="venue-additional-locations">
-                            <summary>Add additional location</summary>
+                        <details class="map-options" id="venue-additional-locations">
+                            <summary>Map options</summary>
+                            <div class="map-options-panel">
+                            <label class="pit-side-control" for="map-pit-side">Pit orientation<select id="map-pit-side" class="pit-side-select"><option value="stage-left">Stage left: Polk</option><option value="stage-right">Stage right: Larkin</option></select></label>
+                            <p class="map-options-label">Additional locations</p>
                             <div class="additional-locations-menu" role="group" aria-label="Additional venue locations">
                                 <label><input type="checkbox" id="venue-show-outside"><span id="venue-outside-label">Outside of Venue</span></label>
                                 <label><input type="checkbox" id="venue-show-basement"><span id="venue-basement-label">Basement</span></label>
                                 <label><input type="checkbox" id="venue-show-third"><span id="venue-third-label">Third floor</span></label>
+                            </div>
                             </div>
                         </details>
                         <div class="venue-zoom">
@@ -129,7 +132,7 @@
                             <button type="button" id="venue-reset" title="Reset view">Reset</button>
                         </div>
                         <label class="sr-only" for="venue-team-picker">Select unit</label>
-                        <select id="venue-team-picker" class="venue-team-picker"><option value="">Unit</option></select>
+                        <select id="venue-team-picker" class="venue-team-picker" hidden><option value="">Unit</option></select>
                         <div class="dispatch-mode-controls">
                             <div class="appearance-picker dispatch-appearance" role="group" aria-label="Display mode">
                                 <button type="button" class="appearance-btn" data-theme-choice="light" aria-pressed="false">Light</button>
@@ -139,7 +142,7 @@
                                 <div class="dispatch-mode-time" aria-label="Current Pacific time"><time id="dispatch-mode-clock">00:00:00</time><span id="dispatch-mode-zone">PT</span></div>
                                 <button type="button" id="dispatch-mode-undo" class="secondary-btn" disabled title="Undo last change (Ctrl/Cmd+Z)">Undo</button>
                             </div>
-                            <button type="button" id="dispatch-mode-toggle" class="secondary-btn" aria-pressed="false" aria-controls="venue-content">Full-screen dispatch</button>
+                            <button type="button" id="dispatch-mode-toggle" class="secondary-btn" aria-pressed="false" aria-controls="dispatch-panel venue-panel">Full-screen</button>
                         </div>
                     </div>
                     <div id="venue-canvas" class="venue-canvas" role="region" aria-label="Venue map" tabindex="0"></div>
@@ -161,16 +164,24 @@
                         <p id="venue-units-empty" class="empty-state">No units</p>
                         <div id="venue-unit-list" class="venue-unit-list" role="group" aria-label="Select or drag a unit"></div>
                     </section>
-                    <section id="venue-inspector" class="venue-inspector" aria-label="Selected unit" hidden>
-                        <p class="venue-eyebrow">Selected unit</p>
+                    <section id="venue-inspector" class="venue-inspector" aria-label="Unit controls">
+                        <p class="venue-eyebrow">Unit controls</p>
+                        <p id="unit-selection-empty" class="unit-selection-empty">Select a unit on the board, map, or list to manage it.</p>
                         <div id="venue-selection" hidden>
-                            <div class="venue-sidebar-heading"><h3 id="venue-selected-name"></h3><button type="button" id="venue-deselect" class="venue-deselect" aria-label="Cancel unit selection">×</button></div>
+                            <div class="venue-sidebar-heading"><h3 id="venue-selected-name" tabindex="-1"></h3><button type="button" id="venue-deselect" class="venue-deselect" aria-label="Clear unit selection">×</button></div>
                             <p id="venue-selected-post" class="venue-selected-post"></p>
+                            <button type="button" id="unit-call-action" class="start-call-button" hidden>Start a call</button>
+                            <div id="unit-call-links" class="unit-call-links"></div>
+                            <div class="unit-control-fields">
                             <label for="venue-selected-status">Status</label>
                             <select id="venue-selected-status" class="status-select"></select>
                             <label for="venue-selected-destination">Move to</label>
                             <select id="venue-selected-destination" class="location-select"></select>
+                            </div>
+                            <div class="unit-availability-actions">
                             <button type="button" id="venue-meal-action" class="secondary-btn"></button>
+                            <button type="button" id="unit-out-of-service" class="secondary-btn">Out of service</button>
+                            </div>
                             <p id="venue-selected-break" class="venue-break-detail"></p>
                         </div>
                     </section>

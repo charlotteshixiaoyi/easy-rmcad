@@ -161,21 +161,21 @@ await test('entering and leaving focused mode never changes saved board data or 
     await h.run('exitDispatchMode()');
     assert.equal(h.document.body.classList.contains('is-dispatch-mode'), false);
     assert.equal(h.el('dispatch-mode-status').hidden, true);
-    assert.equal(h.el('dispatch-mode-toggle').textContent, 'Full-screen dispatch');
+    assert.equal(h.el('dispatch-mode-toggle').textContent, 'Full-screen');
     assert.equal(h.document.activeElement, h.el('dispatch-mode-toggle'));
     assert.equal(h.window.scrollY, 400);
     assert.deepEqual(h.state(), before);
     assert.equal(h.run('undoHistory.length'), 0);
 });
 
-await test('fullscreen supports the dispatch board without a map and opens a map when available', async () => {
+await test('fullscreen preserves the selected view with and without a venue map', async () => {
     const h = harness({ native: 'supported' }); const before=h.state();
     await h.run('enterDispatchMode()');
     assert.equal(h.run('dispatchModeActive'), true); assert.equal(h.run('activeView'),'dispatch');
     assert.ok(h.document.body.classList.contains('is-board-dispatch-mode')); assert.equal(h.calls.request,1); assert.deepEqual(h.state(),before);
     await h.run('exitDispatchMode()'); assert.equal(h.calls.exit,1); assert.deepEqual(h.state(),before);
     h.run("changeVenue('bill-graham')"); await h.run('enterDispatchMode()');
-    assert.equal(h.run('dispatchModeActive'),true); assert.equal(h.run('activeView'),'venue'); assert.equal(h.document.body.classList.contains('is-board-dispatch-mode'),false);
+    assert.equal(h.run('dispatchModeActive'),true); assert.equal(h.run('activeView'),'dispatch'); assert.equal(h.document.body.classList.contains('is-board-dispatch-mode'),true);
     assert.equal(h.calls.request,2);
 });
 
@@ -310,13 +310,13 @@ await test('search, selection and floor settings are preserved across mode chang
     assert.deepEqual(h.state(), before);
 });
 
-await test('changing views or undoing the venue selection exits dispatch mode safely', async () => {
+await test('view switching preserves fullscreen and undoing venue selection exits it safely', async () => {
     const h = ready({ native: 'supported' });
     await h.run('enterDispatchMode()');
     h.run("setView('dispatch',true)");
     await Promise.resolve();
-    assert.equal(h.run('dispatchModeActive'), false);
-    assert.equal(h.document.fullscreenElement, null);
+    assert.equal(h.run('dispatchModeActive'), true);
+    assert.equal(h.document.fullscreenElement, h.document.documentElement);
     assert.equal(h.document.activeElement, h.el('dispatch-tab'));
     h.run("setView('venue');changeVenue('');changeVenue('bill-graham')");
     await h.run('enterDispatchMode()');

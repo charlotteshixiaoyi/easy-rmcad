@@ -93,12 +93,12 @@
     while (main.firstChild) content.append(main.firstChild);
     const shell = document.createElement('div'); shell.className = 'workspace-shell'; shell.append(content); main.append(shell);
     const strip = document.createElement('section'); strip.className = 'event-strip'; strip.setAttribute('aria-label', 'Event and connection');
-    strip.innerHTML = `<div class="event-picker"><label for="event-select">Event</label><select id="event-select" aria-label="Select event"><option>Loading events…</option></select><span id="event-caption"></span></div>
+    strip.innerHTML = `<div class="event-picker"><label for="event-select">Show</label><select id="event-select" aria-label="Select show"><option>Loading shows…</option></select><span id="event-caption"></span></div>
         <label class="year-filter">Year<select id="event-year" aria-label="Filter event year"><option value="all">All years</option></select></label>
-        <div class="event-buttons"><button id="new-event" class="secondary-btn" type="button">New event</button><details id="event-menu" class="event-menu"><summary>Event tools</summary><div>
-        <button type="button" data-event-tool="edit" id="event-edit-action">Event details</button><button type="button" data-event-tool="status" id="event-status-action">Close event</button>
+        <div class="event-buttons"><button id="new-event" class="secondary-btn" type="button">New show</button><details id="event-menu" class="event-menu"><summary>Admin tools</summary><div>
+        <button type="button" data-event-tool="edit" id="event-edit-action">Show details</button><button type="button" data-event-tool="status" id="event-status-action">Close show</button>
         <button type="button" data-event-tool="users" id="manage-users-action" hidden>Manage users</button><button type="button" data-event-tool="password" id="change-password-action" hidden>Change password</button>
-        <button type="button" data-event-tool="export">Download event backup</button><button type="button" data-event-tool="csv">Export calls as CSV</button><button type="button" data-event-tool="import" id="training-import-action">Restore training backup</button><button type="button" data-event-tool="example" id="training-example-action">New training example</button>
+        <button type="button" data-event-tool="export">Download show backup</button><button type="button" data-event-tool="csv">Export calls as CSV</button><button type="button" data-event-tool="import" id="training-import-action">Restore training backup</button><button type="button" data-event-tool="example" id="training-example-action">New training example</button>
         </div></details></div>
         <div id="connection-state" role="status" aria-live="polite">Checking connection…</div>`;
     main.prepend(strip);
@@ -109,7 +109,7 @@
         <div class="show-list-shell"><table class="show-list-table" role="table" aria-labelledby="show-menu-title"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Show name</th><th scope="col" role="columnheader">Venue</th><th scope="col" role="columnheader">Date</th><th scope="col" role="columnheader"><span class="sr-only">Dispatch</span></th></tr></thead><tbody id="show-list" role="rowgroup"></tbody></table><p id="show-menu-empty" class="show-menu-empty" hidden></p></div>`;
     main.prepend(showMenu);
     const headerNav = document.createElement('nav'); headerNav.className = 'workspace-navigation'; headerNav.setAttribute('aria-label', 'Workspace'); headerNav.hidden = true;
-    headerNav.innerHTML = '<button id="shows-home" type="button" class="secondary-btn" data-event-tool="shows">Shows</button><button id="top-manage-users" type="button" class="secondary-btn" data-event-tool="users" hidden>Manage users</button><button id="signout-action" type="button" class="secondary-btn" data-event-tool="logout" hidden>Log out</button>';
+    headerNav.innerHTML = '<button id="shows-home" type="button" class="secondary-btn" data-event-tool="shows">All shows</button><button id="top-manage-users" type="button" class="secondary-btn" data-event-tool="users" hidden>Manage users</button><button id="signout-action" type="button" class="secondary-btn" data-event-tool="logout" hidden>Log out</button>';
     document.querySelector('.header-status').append(headerNav);
     const headerStatus = document.querySelector('.header-status'), eventMenu = $('event-menu'), eventPanel = eventMenu.querySelector('div');
     eventPanel.classList.add('event-menu-panel');
@@ -118,7 +118,31 @@
     eventPanel.prepend(eventSwitch, $('new-event'));
     const boardSetup = document.querySelector('.board-setup-strip');
     const boardSetupMenu = document.createElement('details'); boardSetupMenu.className = 'board-setup-menu';
-    boardSetupMenu.innerHTML = '<summary>Add teams or posts</summary>';
+    boardSetupMenu.id = 'show-setup';
+    boardSetupMenu.innerHTML = '<summary>Setup</summary>';
+    const setupPanel = document.createElement('div'); setupPanel.className = 'show-setup-panel';
+    setupPanel.innerHTML = '<h2>Add units, posts and wheelchairs</h2><div class="setup-wheelchairs"><h3>Wheelchairs</h3><form id="setup-wheelchair-form"><div class="setup-chair-counts"><label>Clinic<input name="clinic" type="number" min="0" max="50" step="1" required></label><label>Table service<input name="table" type="number" min="0" max="50" step="1" required></label></div><p id="setup-chair-note" class="setup-chair-note" role="status" hidden></p><button type="submit" class="secondary-btn">Save wheelchair counts</button></form></div>';
+    const setupMaintenance = document.createElement('details'); setupMaintenance.className = 'setup-unit-roster';
+    setupMaintenance.innerHTML = '<summary>Manage units and posts</summary><div class="setup-maintenance-actions"></div>';
+    setupMaintenance.querySelector('.setup-maintenance-actions').append($('edit-posts-toggle'));
+    setupMaintenance.append(document.querySelector('.team-roster'));
+    eventPanel.append($('event-edit-action'), setupMaintenance);
+    setupPanel.insertBefore(boardSetup, setupPanel.querySelector('.setup-wheelchairs'));
+    boardSetupMenu.append(setupPanel);
+    headerStatus.insertBefore(boardSetupMenu, headerNav);
+    eventMenu.querySelector('summary').textContent = 'Admin tools';
+    const unitWorkspace = document.createElement('section'); unitWorkspace.className = 'unit-workspace'; unitWorkspace.setAttribute('aria-labelledby', 'unit-workspace-title');
+    unitWorkspace.innerHTML = '<div class="unit-workspace-heading"><div class="unit-workspace-title"><h2 id="unit-workspace-title">Units</h2><button id="units-location-help" type="button" class="secondary-btn" aria-label="How unit locations work" aria-controls="dispatch-action-dropdown" aria-expanded="false" title="How unit locations work">?</button></div><button id="open-show-setup" type="button" class="secondary-btn setup-shortcut" aria-controls="show-setup" aria-expanded="false">Add units / posts</button><button id="finish-posts" type="button" class="secondary-btn" hidden>Finish editing posts</button></div><div class="unit-workspace-layout"><div class="unit-view-stack"></div></div>';
+    const viewTabs = document.querySelector('.view-tabs'), unitStack = unitWorkspace.querySelector('.unit-view-stack');
+    content.insertBefore(unitWorkspace, viewTabs);
+    unitWorkspace.querySelector('.unit-workspace-heading').insertBefore(viewTabs, $('open-show-setup'));
+    unitStack.append($('dispatch-panel'), $('venue-panel'));
+    const unitSidebar = document.querySelector('.venue-sidebar');
+    unitSidebar.classList.add('unit-controls-sidebar');
+    unitSidebar.setAttribute('aria-label', 'Units and controls');
+    unitSidebar.insertBefore($('venue-inspector'), unitSidebar.firstChild);
+    unitWorkspace.querySelector('.unit-workspace-layout').append(unitSidebar);
+    $('venue-search').placeholder = 'Find a unit';
     const headerDisplay = document.createElement('div'); headerDisplay.className = 'event-menu-display'; headerDisplay.innerHTML = '<span>Display</span>';
     headerDisplay.append(document.querySelector('.masthead .appearance-picker')); eventPanel.append(headerDisplay);
     headerStatus.insertBefore($('connection-state'), headerStatus.firstChild);
@@ -140,13 +164,23 @@
     boardSetupMenu.addEventListener('keydown', event => {
         if (event.key === 'Escape' && boardSetupMenu.open) { event.preventDefault(); event.stopPropagation(); boardSetupMenu.open = false; boardSetupMenu.querySelector('summary').focus(); }
     });
-    boardSetupMenu.addEventListener('toggle', () => { if (boardSetupMenu.open) eventMenu.open = false; });
-    document.addEventListener('click', event => { if (!boardSetupMenu.contains(event.target)) boardSetupMenu.open = false; });
+    boardSetupMenu.addEventListener('toggle', () => {
+        if (boardSetupMenu.open) { eventMenu.open = false; syncSetupWheelchairs(); }
+        $('open-show-setup').setAttribute('aria-expanded', String(boardSetupMenu.open));
+    });
+    eventMenu.addEventListener('toggle', () => { if (eventMenu.open) boardSetupMenu.open = false; });
+    $('open-show-setup').addEventListener('click', () => {
+        closeInlineDropdown();
+        boardSetupMenu.open = !boardSetupMenu.open; eventMenu.open = false;
+        $('open-show-setup').setAttribute('aria-expanded', String(boardSetupMenu.open));
+        if (boardSetupMenu.open) { syncSetupWheelchairs(); $('newTeamInput').focus({ preventScroll: true }); }
+    });
+    document.addEventListener('click', event => { if (!boardSetupMenu.contains(event.target) && !event.target.closest('#open-show-setup')) boardSetupMenu.open = false; });
     const banner = document.createElement('div'); banner.className = 'workspace-banner'; banner.id = 'workspace-banner'; banner.setAttribute('role', 'status'); strip.after(banner);
     const dock = document.createElement('section'); dock.id = 'call-dock'; dock.className = 'call-console'; dock.setAttribute('aria-label', 'Call logging');
     dock.innerHTML = `<div class="call-console-toolbar">
         <div class="call-console-top-row"><div class="call-console-heading"><div class="dispatch-level level-meter" data-availability-level="0" role="status" aria-live="polite" aria-atomic="true" title="Available units"><span>Level</span><strong data-level-value>0</strong></div><div class="call-console-title"><h2>Calls</h2><span class="call-counts"><span><b id="pending-count">0</b> pending</span><span><b id="active-count">0</b> assigned</span></span></div></div><div class="call-console-display"></div></div>
-        <div class="call-console-bottom-row"><div class="call-console-tools"><div class="call-view-controls"><div class="call-filters" role="group" aria-label="Call list"><button type="button" data-call-filter="open" aria-pressed="true">Open <span id="open-call-count" class="call-filter-count">0</span></button><button type="button" data-call-filter="closed" aria-pressed="false">Closed <span id="closed-count" class="call-filter-count">0</span></button></div><label class="clinic-patient-toggle"><input id="show-clinic-patients" type="checkbox" role="switch">Patients in clinic</label></div><label class="call-search-field"><span class="sr-only">Find a call or team</span><input id="call-search" type="search" placeholder="Find call or team" maxlength="120"></label></div>
+        <div class="call-console-bottom-row"><div class="call-console-tools"><div class="call-view-controls"><div class="call-filters" role="group" aria-label="Call list"><button type="button" data-call-filter="open" aria-pressed="true">Open <span id="open-call-count" class="call-filter-count">0</span></button><button type="button" data-call-filter="closed" aria-pressed="false">Closed <span id="closed-count" class="call-filter-count">0</span></button></div><label class="clinic-patient-toggle"><input id="show-clinic-patients" type="checkbox" role="switch">Patients in clinic</label></div><label class="call-search-field"><span class="sr-only">Find a call or unit</span><input id="call-search" type="search" placeholder="Find call or unit" maxlength="120"></label></div>
         <div class="call-console-actions"><button type="button" id="new-call" class="primary-btn">Incoming call</button></div></div></div>
         <div id="resource-summary" class="resource-summary" hidden></div><div class="call-table-scroll" id="call-scroll"><table class="dispatch-call-table" aria-label="Calls and dispatch actions"><colgroup><col class="call-id-col"><col class="call-reporter-col"><col class="call-location-col"><col class="call-unit-col"><col class="call-response-col"><col class="call-age-col"><col class="call-sex-col"><col class="call-info-col"><col class="call-nature-col"><col class="call-outcome-col"><col class="call-actions-col"></colgroup><thead><tr><th scope="col">Call</th><th scope="col">Reporting party</th><th scope="col">Location</th><th scope="col">Unit</th><th scope="col">Response</th><th scope="col">Age</th><th scope="col">Sex</th><th scope="col">CC / Notes</th><th scope="col">Nature of call</th><th scope="col">Resolution</th><th scope="col">Actions</th></tr></thead><tbody id="call-list"></tbody></table></div><datalist id="call-post-suggestions"></datalist>`;
     shell.prepend(dock);
@@ -252,6 +286,7 @@
     function syncPostEditing() {
         const editing = $('edit-posts-toggle').getAttribute('aria-pressed') === 'true';
         $('dispatch-panel').classList.toggle('is-editing-posts', editing);
+        $('finish-posts').hidden = !editing;
         for (const button of $('field-locations').querySelectorAll('.remove-location')) button.hidden = !editing;
         for (const select of $('field-locations').querySelectorAll('.post-name-select')) select.disabled = !editing;
         for (const input of $('field-locations').querySelectorAll('.post-sign input')) input.readOnly = !editing;
@@ -259,16 +294,79 @@
     $('edit-posts-toggle').addEventListener('click', () => {
         const button = $('edit-posts-toggle'), editing = button.getAttribute('aria-pressed') !== 'true';
         button.setAttribute('aria-pressed', String(editing)); button.textContent = editing ? 'Done editing' : 'Edit posts';
+        if (editing) { setView('dispatch'); boardSetupMenu.open = false; eventMenu.open = false; }
         syncPostEditing();
     });
+    $('finish-posts').addEventListener('click', () => $('edit-posts-toggle').click());
 
     const dialog = document.createElement('dialog'); dialog.id = 'workspace-dialog'; dialog.className = 'workspace-dialog'; dialog.setAttribute('aria-labelledby', 'dialog-title'); document.body.append(dialog);
     const toast = document.createElement('div'); toast.id = 'workspace-toast'; toast.className = 'workspace-toast'; toast.hidden = true; toast.setAttribute('role', 'status'); toast.setAttribute('aria-live', 'polite'); document.body.append(toast);
     const restoreInput = document.createElement('input'); restoreInput.type = 'file'; restoreInput.accept = '.json,application/json'; restoreInput.hidden = true; document.body.append(restoreInput);
     const printSheet = document.createElement('section'); printSheet.id = 'dispatch-print-sheet'; document.body.append(printSheet);
+    const inlineDropdown = document.createElement('div'); inlineDropdown.id = 'dispatch-action-dropdown'; inlineDropdown.className = 'dispatch-action-dropdown'; inlineDropdown.hidden = true;
+    inlineDropdown.setAttribute('role', 'group'); document.body.append(inlineDropdown);
+    let inlineDropdownState = null, inlineDropdownSaving = false;
+    function closeInlineDropdown(focus = false) {
+        const anchor = inlineDropdownState?.anchor;
+        if (anchor) anchor.setAttribute('aria-expanded', 'false');
+        inlineDropdown.hidden = true; inlineDropdownState = null;
+        if (focus && anchor?.isConnected !== false) anchor?.focus({ preventScroll: true });
+    }
+    function positionInlineDropdown() {
+        if (!inlineDropdownState || inlineDropdown.hidden) return;
+        const anchor = inlineDropdownState.anchor;
+        if (!anchor || anchor.isConnected === false) return closeInlineDropdown();
+        const rect = anchor.getBoundingClientRect(), width = Math.min(350, window.innerWidth - 24), height = window.innerHeight;
+        inlineDropdown.style.width = width + 'px';
+        inlineDropdown.style.maxHeight = Math.max(100, Math.min(440, height - 24)) + 'px';
+        const needed = Math.min(inlineDropdown.getBoundingClientRect().height || 320, 440), below = height - rect.bottom - 18, above = rect.top - 18;
+        const upwards = below < Math.min(needed, 180) && above > below;
+        inlineDropdown.style.maxHeight = Math.max(80, Math.min(440, upwards ? above : below)) + 'px';
+        inlineDropdown.style.left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12)) + 'px';
+        inlineDropdown.style.top = (upwards ? Math.max(12, rect.top - needed - 6) : Math.max(12, rect.bottom + 6)) + 'px';
+    }
+    function openInlineDropdown(state, html) {
+        closeInlineDropdown(); closeChoice();
+        eventMenu.open = false; boardSetupMenu.open = false;
+        inlineDropdownState = { ...state, eventId: current.id };
+        inlineDropdown.dataset.kind = state.kind; inlineDropdown.innerHTML = html; inlineDropdown.hidden = false;
+        inlineDropdown.setAttribute('aria-label', state.label);
+        state.anchor.setAttribute('aria-controls', inlineDropdown.id); state.anchor.setAttribute('aria-expanded', 'true');
+        positionInlineDropdown();
+    }
+    function inlineDropdownError(message) {
+        const error = inlineDropdown.querySelector('[data-dropdown-error]');
+        if (error) { error.textContent = message; error.hidden = false; positionInlineDropdown(); }
+    }
+    function refreshInlineDropdown() {
+        if (!inlineDropdownState || inlineDropdownSaving) return;
+        if (inlineDropdownState.kind === 'locations') {
+            if (current?.id !== inlineDropdownState.eventId || screen !== 'dispatch') return closeInlineDropdown();
+            positionInlineDropdown(); return;
+        }
+        const state = inlineDropdownState, call = rowCall(state.callId), assignment = call && C.assigned(call).find(a => a.teamId === state.teamId);
+        if (current?.id !== state.eventId || readonly() || !call || !C.active(call) || !assignment || state.anchor.closest('[data-call-id]')?.hidden) return closeInlineDropdown();
+        if (state.kind === 'attach') renderAttachDropdown();
+        else if (assignment.stage !== state.expectedStage) return closeInlineDropdown();
+        positionInlineDropdown();
+    }
+    document.addEventListener('pointerdown', event => {
+        if (inlineDropdownState && !inlineDropdown.contains(event.target) && !inlineDropdownState.anchor.contains(event.target)) closeInlineDropdown();
+    });
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && inlineDropdownState) { event.preventDefault(); event.stopImmediatePropagation(); closeInlineDropdown(true); }
+    }, true);
+    document.addEventListener('scroll', event => { if (!inlineDropdown.contains(event.target)) positionInlineDropdown(); }, true);
+    window.addEventListener('resize', positionInlineDropdown);
+    $('units-location-help').addEventListener('click', () => {
+        if (inlineDropdownState?.kind === 'locations') return closeInlineDropdown(true);
+        openInlineDropdown({ kind: 'locations', anchor: $('units-location-help'), label: 'How unit locations work' }, `<h3 class="dropdown-heading">How unit locations work</h3><ul class="unit-location-help-list"><li><strong>Posted locations:</strong> Board and Map show each team's assigned post, not the call location. The marker stays there during a call or transport, so you can still see the original post. Attached teams share response status, but keep their own posts.</li><li><strong>Clinic arrival:</strong> Recording clinic arrival moves the whole response group to Main Medical. Teams attached after arrival appear there too. Once a team is clear from clinic, you can give it a new post.</li><li><strong>Moving teams:</strong> Clearing or detaching makes a team available but leaves its marker where it is. Use <strong>Move to</strong> or drag the team to change its post.</li></ul><div class="dropdown-actions"><button type="button" class="secondary-btn" data-close-dropdown>Close</button></div>`);
+    });
     document.querySelector('.venue-legend [data-status="onscene"]').textContent = 'On scene';
     const dispatchedLegend = document.createElement('span'); dispatchedLegend.dataset.status = 'dispatched'; dispatchedLegend.textContent = 'Dispatched';
     document.querySelector('.venue-legend').prepend(dispatchedLegend);
+    const resourceLegend = document.createElement('span'); resourceLegend.dataset.status = 'resource'; resourceLegend.textContent = 'Resource task';
+    document.querySelector('.venue-legend').append(resourceLegend);
 
     function notify(message, error = false) {
         clearTimeout(toastTimer); toast.textContent = message; toast.dataset.error = String(error); toast.hidden = false;
@@ -288,10 +386,13 @@
         for (const button of $('show-list').querySelectorAll('[data-open-show]')) button.disabled = value;
         updateConnectionStatus();
         boardSetup.inert = readonly() || value;
+        setupMaintenance.inert = readonly() || value;
+        $('open-show-setup').disabled = readonly() || value;
+        syncSetupWheelchairs();
         for (const id of ['save-indicator', 'dispatch-mode-save']) {
             const indicator = $(id); if (!indicator) continue;
             const failed = localSaveFailed || trainingSaveFailed;
-            indicator.textContent = failed ? 'Changes not saved on this device. Download an event backup.' : '';
+            indicator.textContent = failed ? 'Changes not saved on this device. Download a show backup.' : '';
             indicator.dataset.error = String(failed); indicator.hidden = !failed;
         }
         for (const fieldset of dialog.querySelectorAll('fieldset')) fieldset.disabled = value || (fieldset.id === 'resource-checks' && (readonly() || !C.active(current?.calls.find(c => c.id === selectedCallId) || { stage: 'closed' })));
@@ -331,7 +432,7 @@
         if (i < 0) training.events.push(current); else training.events[i] = current;
         training.audit[current.id] = audit;
         try { localStorage.setItem(localKey, JSON.stringify(training)); trainingSaveFailed = false; }
-        catch { trainingSaveFailed = true; notify('Training changes could not be saved in this browser. Download an event backup before closing.', true); $('connection-state').textContent = 'Training: not saved'; }
+        catch { trainingSaveFailed = true; notify('Training changes could not be saved in this browser. Download a show backup before closing.', true); $('connection-state').textContent = 'Training: not saved'; }
         eventList = training.events;
     }
     function eventVenue(venueName) {
@@ -372,15 +473,15 @@
         const visible = eventList.filter(e => year === 'all' || e.date.startsWith(year) || e.id === current?.id).sort((a, b) => b.date.localeCompare(a.date));
         $('event-select').innerHTML = visible.length ? visible.map(e => `<option value="${esc(e.id)}"${current?.id === e.id ? ' selected' : ''}>${esc(e.name)}${e.status === 'closed' ? ': Closed' : ''}</option>`).join('') : '<option value="">No events available</option>';
         $('event-caption').textContent = current ? `${current.date}: ${current.venueName || 'Venue not set'}${current.status === 'closed' ? ': Closed' : ''}` : 'Choose a show to begin.';
-        $('event-status-action').textContent = current?.status === 'closed' ? 'Reopen event' : 'Close event';
+        $('event-status-action').textContent = current?.status === 'closed' ? 'Reopen show' : 'Close show';
         $('event-status-action').hidden = user?.role !== 'supervisor';
         $('event-edit-action').hidden = user?.role !== 'supervisor';
         $('manage-users-action').hidden = mode !== 'shared' || user?.role !== 'supervisor';
         $('change-password-action').hidden = mode !== 'shared' || !user;
         $('signout-action').hidden = mode !== 'shared';
         $('training-example-action').hidden = mode !== 'training'; $('training-import-action').hidden = mode !== 'training';
-        let bannerHTML = mode === 'training' ? '<strong>Training</strong>' : mode === 'shared' ? `<strong>${esc(user ? roleLabel(user.role) : 'Sign in')}</strong>${current?.status === 'closed' ? '<span>Event closed</span>' : ''}` : '';
-        if (current?.status === 'closed' && mode === 'training') bannerHTML += '<span>Event closed</span>';
+        let bannerHTML = mode === 'training' ? '<strong>Training</strong>' : mode === 'shared' ? `<strong>${esc(user ? roleLabel(user.role) : 'Sign in')}</strong>${current?.status === 'closed' ? '<span>Show closed</span>' : ''}` : '';
+        if (current?.status === 'closed' && mode === 'training') bannerHTML += '<span>Show closed</span>';
         banner.hidden = current?.status !== 'closed';
         if (mode === 'shared' && syncView) {
             const conflicts = queue.filter(entry => entry.status === 'conflict').length;
@@ -710,7 +811,7 @@
     document.addEventListener('scroll', event => { if (activeChoice && !choicePopup.contains(event.target)) positionChoice(); }, true);
     window.addEventListener('resize', positionChoice);
     window.visualViewport?.addEventListener('resize', positionChoice);
-    const TEAM_COLOR_SYMBOLS = { green: '🟢', red: '🔴', amber: '🟠', blue: '🔵' };
+    const TEAM_COLOR_SYMBOLS = { green: '🟢', red: '🔴', yellow: '🟡', amber: '🟠', blue: '🔵' };
     const teamOptionsCache = new WeakMap();
     function colorTeam(node, teamId) {
         if (!node) return;
@@ -729,8 +830,8 @@
             const state = C.teamState(current, team.id);
             const count = state.responseCount + state.resourceCount;
             option.textContent = showPlace ? `${TEAM_COLOR_SYMBOLS[state.color]} ${team.name}: ${currentTeamLocation(team.id)}` : `${TEAM_COLOR_SYMBOLS[state.color]} ${team.name}: ${state.label}${count ? `: ${count} active` : ''}`;
-            option.dataset.teamColor = state.color; option.disabled = false;
-            option.style.color = `var(--${{green:'success-text',red:'danger-text',amber:'warning-text',blue:'medical-text'}[state.color]})`;
+            option.dataset.teamColor = state.color; option.disabled = C.workForTeam(current, team.id).some(work => work.type === 'response' && work.assignment.attachedToTeamId);
+            option.style.color = `var(--${{green:'success-text',red:'danger-text',yellow:'resource-text',amber:'transport-text',blue:'medical-text'}[state.color]})`;
         }
         for (const [id, option] of cache) if (id && (excluded.has(id) || !current.board.teams.some(t => t.id === id))) { option.remove(); cache.delete(id); }
         select.value = cache.has(selected) ? selected : '';
@@ -774,7 +875,7 @@
         row.setAttribute('role', 'row');
         row.innerHTML = `<th scope="row" class="row-call-id"><span class="call-number"></span><span class="row-save"></span></th><td class="row-reporter-cell"><select data-call-field="reporter"></select></td>
             <td><textarea class="row-location long-text" data-call-field="location" rows="1" maxlength="120"></textarea></td>
-            <td class="row-unit-cell"><select class="row-unit" data-unit-select></select><div class="row-team-identifiers"></div></td>
+            <td class="row-unit-cell"><select class="row-unit" data-unit-select></select><div class="row-team-identifiers"><div class="unit-response-lead"><button type="button" class="unit-attach-button" data-row-attach aria-label="Add units to this response" hidden>+</button></div></div></td>
             <td class="response-cell"><div class="response-inline"><div class="response-status"><span class="row-stage"></span><span class="response-separator"> </span><span class="row-elapsed" role="timer" aria-live="off"></span></div><button type="button" class="response-button" data-row-response></button></div></td>
             <td><input class="row-age" data-call-field="patient.age" inputmode="decimal" maxlength="5"></td>
             <td><select class="row-sex" data-call-field="patient.sex"><option value="Unknown">U</option><option value="Female">F</option><option value="Male">M</option><option value="Intersex">X</option></select></td>
@@ -791,7 +892,7 @@
         extra.innerHTML = '<td colspan="11"><div class="call-extra-tools"><button type="button" class="text-btn" data-row-tool="history">Activity history</button><button type="button" class="text-btn" data-row-tool="correct">Correct response status</button><button type="button" class="text-btn" data-row-tool="print">Print call record</button><button type="button" class="text-btn danger-text" data-row-tool="cancel">Cancel call</button><button type="button" class="text-btn" data-row-tool="reopen">Reopen call</button></div></td>';
         const resourcePanel = document.createElement('tr'); resourcePanel.className = 'call-resource-row'; resourcePanel.dataset.callId = call.id; resourcePanel.hidden = true;
         resourcePanel.id = `call-${call.id}-resources`;
-        resourcePanel.innerHTML = `<td colspan="11"><form class="resource-task-form" aria-label="Resource assignment"><div class="resource-choice"><select name="resource" data-resource-needed required aria-label="Select resource"><option value="">Select resource</option>${options(['Additional unit', ...C.RESOURCES], '')}<option value="__other__">Other</option></select><label class="other-resource-field" hidden><span class="sr-only">Other resource</span><textarea class="long-text" name="otherResource" data-other-resource maxlength="100" rows="1"></textarea></label></div><select name="teamId" data-resource-team required aria-label="Select unit"></select><button type="submit" class="primary-btn" data-resource-add>Assign unit</button></form><p class="resource-legacy" hidden></p><ul class="resource-task-list"></ul><details class="row-unit-management"><summary>Response units</summary><div class="unit-response-list"></div></details></td>`;
+        resourcePanel.innerHTML = `<td colspan="11"><form class="resource-task-form" aria-label="Resource assignment"><div class="resource-choice"><select name="resource" data-resource-needed required aria-label="Select resource"><option value="">Select resource</option>${options(C.RESOURCES.filter(resource => resource !== 'Supervisor'), '')}<option value="__other__">Other</option></select><label class="other-resource-field" hidden><span class="sr-only">Other resource</span><textarea class="long-text" name="otherResource" data-other-resource maxlength="100" rows="1"></textarea></label></div><select name="teamId" data-resource-team required aria-label="Select unit"></select><button type="submit" class="primary-btn" data-resource-add>Assign unit</button></form><p class="resource-legacy" hidden></p><ul class="resource-task-list"></ul><details class="row-unit-management"><summary>Response units</summary><div class="unit-response-list"></div></details></td>`;
         for (const [index, cell] of [...row.querySelectorAll('th,td')].entries()) {
             cell.dataset.label = callColumnLabels[index];
             cell.setAttribute('role', index === 0 ? 'rowheader' : 'cell');
@@ -804,7 +905,7 @@
             panel.querySelector('td').setAttribute('role', 'cell');
         }
         const fields = new Map([...row.querySelectorAll('[data-call-field]')].map(n => [n.dataset.callField, n]));
-        const refs = { row, extra, resourcePanel, emsPanel, alert, fields, unit: row.querySelector('[data-unit-select]'), response: row.querySelector('[data-row-response]'), number: row.querySelector('.call-number'), stage: row.querySelector('.row-stage'), status: row.querySelector('.response-status'), elapsed: row.querySelector('.row-elapsed'), separator: row.querySelector('.response-separator'), save: row.querySelector('.row-save'), ems: row.querySelector('[data-row-ems]'), outcomeSelect: row.querySelector('[data-outcome-select]'), resources: row.querySelector('[data-row-resources]'), more: row.querySelector('[data-row-more]'), close: row.querySelector('[data-row-close]'), teamLabels: new Map(), unitRows: new Map(), taskRows: new Map() };
+        const refs = { row, extra, resourcePanel, emsPanel, alert, fields, unit: row.querySelector('[data-unit-select]'), attach: row.querySelector('[data-row-attach]'), response: row.querySelector('[data-row-response]'), number: row.querySelector('.call-number'), stage: row.querySelector('.row-stage'), status: row.querySelector('.response-status'), elapsed: row.querySelector('.row-elapsed'), separator: row.querySelector('.response-separator'), save: row.querySelector('.row-save'), ems: row.querySelector('[data-row-ems]'), outcomeSelect: row.querySelector('[data-outcome-select]'), resources: row.querySelector('[data-row-resources]'), more: row.querySelector('[data-row-more]'), close: row.querySelector('[data-row-close]'), teamLabels: new Map(), unitRows: new Map(), taskRows: new Map() };
         refs.more.setAttribute('aria-controls', extra.id);
         refs.resources.setAttribute('aria-controls', resourcePanel.id);
         refs.ems.setAttribute('aria-controls', emsPanel.id);
@@ -815,7 +916,7 @@
     function updateAssignedTeamLabels(call, refs) {
         const primary = call.assignments[0], entries = new Map();
         if (primary) entries.set(primary.teamId, { name: primary.name, primary: true, cleared: primary.releasedAt !== null });
-        for (const a of C.assigned(call)) if (!entries.has(a.teamId)) entries.set(a.teamId, { name: a.name, primary: false });
+        for (const a of C.assigned(call)) if (!entries.has(a.teamId)) entries.set(a.teamId, { name: a.name, primary: false, attached: !!a.attachedToTeamId, response: true });
         const tasks = C.active(call) ? C.activeTasks(call) : call.resourceTasks || [];
         for (const task of tasks) if (!entries.has(task.teamId)) entries.set(task.teamId, { name: task.name, primary: false });
         const container = refs.row.querySelector('.row-team-identifiers');
@@ -823,12 +924,38 @@
             let tag = refs.teamLabels.get(id);
             if (!tag) { tag = document.createElement('span'); refs.teamLabels.set(id, tag); }
             tag.className = 'assigned-team-identifier ' + (entry.primary ? 'primary-team-identifier' : 'support-team-identifier');
-            tag.textContent = entry.name + (entry.primary ? '' : ' (Support)');
+            tag.textContent = entry.name + (entry.primary || entry.response && !entry.attached ? '' : entry.attached ? ' (Attached)' : ' (Support)');
             const state = colorTeam(tag, id); tag.title = `${entry.name}: ${state.label}${entry.cleared ? ' (Cleared from this call)' : ''}: ${currentTeamLocation(id)}`;
-            container.append(tag);
+            if (id === unitForRow(call)?.teamId) {
+                const lead = refs.row.querySelector('.unit-response-lead'); lead.append(tag, refs.attach); container.append(lead);
+            } else if (entry.attached) {
+                let attached = tag.parentElement;
+                if (!attached?.classList.contains('unit-attachment')) {
+                    attached = document.createElement('span'); attached.className = 'unit-attachment';
+                    const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'unit-detach-button'; remove.textContent = '−'; remove.dataset.rowDetach = ''; remove.dataset.teamId = id;
+                    attached.append(tag, remove);
+                }
+                const remove = attached.querySelector('[data-row-detach]');
+                remove.disabled = readonly(); remove.setAttribute('aria-label', `Detach and free ${entry.name} from call #${call.number}`); remove.title = `Detach and free ${entry.name}`;
+                container.append(attached);
+            } else {
+                const old = tag.parentElement;
+                if (old?.classList.contains('unit-attachment')) { tag.remove(); old.remove(); }
+                container.append(tag);
+            }
         }
-        for (const [id, tag] of refs.teamLabels) if (!entries.has(id)) { tag.remove(); refs.teamLabels.delete(id); }
-        const responders = C.assigned(call), management = refs.resourcePanel.querySelector('.row-unit-management'); management.hidden = responders.length < 2;
+        for (const [id, tag] of refs.teamLabels) if (!entries.has(id)) {
+            if (tag.parentElement?.classList.contains('unit-attachment')) tag.parentElement.remove(); else tag.remove();
+            refs.teamLabels.delete(id);
+        }
+        const lead = unitForRow(call);
+        refs.attach.hidden = !C.active(call) || !lead;
+        refs.attach.disabled = readonly();
+        refs.attach.dataset.leadTeamId = lead?.attachedToTeamId || lead?.teamId || '';
+        refs.attach.setAttribute('aria-label', `Add units or a supervisor to ${lead?.name || 'this response'} on call #${call.number}`);
+        refs.attach.title = 'Attach additional units or a supervisor';
+        refs.attach.setAttribute('aria-haspopup', 'listbox');
+        const responders = C.assigned(call).filter(a => !a.attachedToTeamId), management = refs.resourcePanel.querySelector('.row-unit-management'); management.hidden = responders.length < 2;
         for (const a of responders) {
             let item = refs.unitRows.get(a.teamId);
             if (!item) { item = document.createElement('div'); item.className = 'unit-response-item'; item.innerHTML = '<strong></strong><span></span><button type="button" class="secondary-btn" data-unit-response></button>'; refs.resourcePanel.querySelector('.unit-response-list').append(item); refs.unitRows.set(a.teamId, item); }
@@ -1051,7 +1178,7 @@
         for (const option of picker.querySelectorAll('option')) {
             const team = current.board.teams.find(t => t.id === option.value); if (!team) continue;
             const state = colorTeam(option, team.id); option.textContent = `${TEAM_COLOR_SYMBOLS[state.color]} ${team.name}: ${state.label}`;
-            option.style.color = `var(--${{ green: 'success-text', red: 'danger-text', amber: 'warning-text', blue: 'medical-text' }[state.color]})`;
+            option.style.color = `var(--${{ green: 'success-text', red: 'danger-text', yellow: 'resource-text', amber: 'transport-text', blue: 'medical-text' }[state.color]})`;
         }
     }
     function decorateMap() {
@@ -1061,10 +1188,12 @@
     }
 
     function renderAll() {
-        renderEvents(); renderCalls(); renderAudit(); decorateUnits(); decorateMap();
+        renderEvents(); renderCalls(); renderAudit(); renderVenueInspector(); decorateMap();
+        refreshInlineDropdown();
         if (dialog.open && dialog.dataset.view === 'call') renderCallDetail();
     }
     function openDialog(title, body, view, wide = false) {
+        closeInlineDropdown();
         dialog.dataset.view = view; dialog.classList.toggle('wide-dialog', wide);
         dialog.setAttribute('role', view === 'close-review' ? 'alertdialog' : 'dialog');
         if (view === 'close-review') dialog.setAttribute('aria-describedby', 'close-review-description'); else dialog.removeAttribute('aria-describedby');
@@ -1160,6 +1289,55 @@
     function openCall(id) { focusCallRow(id); }
     function renderCallDetail() { renderCalls(); }
     function showExtra(id) { selectedCallId = id; expandedCalls.has(id) ? expandedCalls.delete(id) : expandedCalls.add(id); renderCalls(); }
+    function openAttachUnits(callId, teamId) {
+        const call = rowCall(callId), lead = call && C.responseGroup(call, teamId).find(a => !a.attachedToTeamId);
+        if (!lead || readonly()) return;
+        if (inlineDropdownState?.kind === 'attach' && inlineDropdownState.callId === callId && inlineDropdownState.teamId === lead.teamId) return closeInlineDropdown(true);
+        const anchor = rowCache.get(callId)?.attach; if (!anchor) return;
+        openInlineDropdown({ kind: 'attach', callId, teamId: lead.teamId, anchor, label: `Add a unit to ${lead.name}` }, '<label class="dropdown-search"><span class="sr-only">Find a unit to attach</span><input type="search" data-attach-search placeholder="Find a unit" maxlength="40"></label><div class="attach-dropdown-options" role="listbox" aria-label="Units to attach" data-attach-options></div><p class="dropdown-error" role="alert" data-dropdown-error hidden></p>');
+        renderAttachDropdown(); inlineDropdown.querySelector('[data-attach-search]').focus({ preventScroll: true });
+    }
+    function renderAttachDropdown() {
+        if (inlineDropdownState?.kind !== 'attach') return;
+        const call = rowCall(inlineDropdownState.callId), list = inlineDropdown.querySelector('[data-attach-options]');
+        if (!call || !list) return;
+        const query = inlineDropdown.querySelector('[data-attach-search]').value.trim().toLocaleLowerCase();
+        const assigned = new Set(C.assigned(call).map(a => a.teamId));
+        const teams = current.board.teams.filter(team => !assigned.has(team.id)).map(team => {
+            const state = C.teamState(current, team.id), location = currentTeamLocation(team.id);
+            const available = !C.workForTeam(current, team.id).length && ['roaming','availableonscene'].includes(team.status) && !isOnMealBreak(team);
+            return { team, state, location, available };
+        }).filter(({team,state,location}) => `${team.name} ${state.label} ${location}`.toLocaleLowerCase().includes(query));
+        const key = JSON.stringify(teams.map(({team,state,location,available}) => [team.id,team.name,state.color,state.label,location,available]));
+        if (list.dataset.options === key) return;
+        list.dataset.options = key;
+        list.innerHTML = teams.map(({team,state,location,available}) => `<button type="button" role="option" aria-selected="false" aria-disabled="${!available}" class="attach-dropdown-option" data-attach-team="${esc(team.id)}" data-team-color="${state.color}" ${available ? '' : 'disabled'}><span>${TEAM_COLOR_SYMBOLS[state.color]} ${esc(team.name)}: ${esc(state.label)}</span><small>${esc(location)}${available ? '' : ' · Unavailable'}</small></button>`).join('') || '<p class="dropdown-empty">No matching units.</p>';
+        for (const button of list.querySelectorAll('[data-attach-team]')) button.disabled = button.getAttribute('aria-disabled') === 'true';
+    }
+    inlineDropdown.addEventListener('input', event => { if (event.target.hasAttribute('data-attach-search')) { renderAttachDropdown(); positionInlineDropdown(); } });
+    inlineDropdown.addEventListener('keydown', event => {
+        if (inlineDropdownState?.kind !== 'attach') return;
+        const choices = [...inlineDropdown.querySelectorAll('[data-attach-team]')].filter(button => !button.disabled), selected = choices.indexOf(document.activeElement);
+        if (['ArrowDown','ArrowUp','Home','End'].includes(event.key)) {
+            event.preventDefault();
+            const next = event.key === 'Home' ? 0 : event.key === 'End' ? choices.length - 1 : selected < 0 ? event.key === 'ArrowUp' ? choices.length - 1 : 0 : Math.max(0, Math.min(choices.length - 1, selected + (event.key === 'ArrowDown' ? 1 : -1)));
+            choices[next]?.focus({ preventScroll: true }); choices[next]?.scrollIntoView({ block: 'nearest' });
+        } else if (event.key === 'Enter' && event.target.hasAttribute('data-attach-search')) { event.preventDefault(); choices[0]?.click(); }
+    });
+    inlineDropdown.addEventListener('click', async event => {
+        const button = event.target.closest('[data-attach-team]');
+        if (!button || button.disabled || inlineDropdownState?.kind !== 'attach' || inlineDropdownSaving || readonly()) return;
+        const state = inlineDropdownState;
+        if (state.eventId !== current?.id) return closeInlineDropdown();
+        inlineDropdownSaving = true;
+        try {
+            const operation = { type: 'call.assign', callId: state.callId, data: { attachToTeamId: state.teamId, teamId: button.dataset.attachTeam } };
+            C.applyOperation(current, operation, { now: Math.max(Date.now(), current.updatedAt + 1), actor: user.username, role: user.role, newId: uid() });
+            if (await execute(operation)) { if (inlineDropdownState === state) closeInlineDropdown(true); }
+            else if (inlineDropdownState === state) inlineDropdownError('Unit availability changed. Choose an available unit.');
+        } catch (error) { if (inlineDropdownState === state) inlineDropdownError(error.message); }
+        finally { inlineDropdownSaving = false; refreshInlineDropdown(); }
+    });
     async function loadRowHistory(id) {
         if (!rowCall(id)) return;
         const eventId = current.id; let entries = audit.filter(a => a.callId === id);
@@ -1185,7 +1363,7 @@
         if (type === 'progress') return void execute({ type: 'call.progress', callId: c.id, data: { stage, teamId } });
         if (type === 'correct') {
             const selectedStage = C.assigned(c).find(a => a.teamId === teamId)?.stage || c.stage;
-            title = 'Correct response status'; fields = `<label>Responding team<select name="teamId">${C.assigned(c).map(a => `<option value="${esc(a.teamId)}"${a.teamId === teamId ? ' selected' : ''}>${esc(a.name)}: ${C.STAGES[a.stage]}</option>`).join('')}</select></label><label>Correct stage<select name="stage">${['dispatched', 'onscene', 'transporting', 'arrived'].map(s => `<option value="${s}"${selectedStage === s ? ' selected' : ''}>${C.STAGES[s]}</option>`).join('')}</select></label><label>Reason<textarea class="long-text" name="reason" required maxlength="200" rows="1"></textarea></label>`;
+            title = 'Correct response status'; fields = `<label>Responding unit<select name="teamId">${C.assigned(c).map(a => `<option value="${esc(a.teamId)}"${a.teamId === teamId ? ' selected' : ''}>${esc(a.name)}: ${C.STAGES[a.stage]}</option>`).join('')}</select></label><label>Correct stage<select name="stage">${['dispatched', 'onscene', 'transporting', 'arrived'].map(s => `<option value="${s}"${selectedStage === s ? ' selected' : ''}>${C.STAGES[s]}</option>`).join('')}</select></label><label>Reason<textarea class="long-text" name="reason" required maxlength="200" rows="1"></textarea></label>`;
         } else if (type === 'reopen') {
             title = 'Reopen call'; fields = '<label>Reason<textarea class="long-text" name="reason" required maxlength="200" rows="1"></textarea></label>';
         } else {
@@ -1258,16 +1436,19 @@
             showRowError(operation.callId, 'The dispatched unit cannot be added as a supporting resource for this call.'); return Promise.resolve(false);
         }
         const isArrival = ['call.progress', 'call.correctStage'].includes(operation.type) && operation.data?.stage === 'arrived';
-        const before = isArrival && rowCall(operation.callId);
+        const isAttachment = operation.type === 'call.assign' && !!operation.data?.attachToTeamId;
+        const before = (isArrival || isAttachment) && rowCall(operation.callId);
         if (!before) return executeOperation(operation);
+        const lead = isAttachment && C.responseGroup(before, operation.data.attachToTeamId).find(a => !a.attachedToTeamId);
+        if (isAttachment && lead?.stage !== 'arrived') return executeOperation(operation);
         // Validate before recording a destination or moving a unit.
         try { C.applyOperation(current, operation, { now: Math.max(Date.now(), (current.updatedAt || 0) + 1), actor: user.username, role: user.role, newId: uid() }); }
         catch { return executeOperation(operation); }
-        const clinic = isClinicDestination(arrivalDestination(before, operation.data.clinicArrival));
+        const clinic = isClinicDestination(isAttachment ? lead.destination || arrivalDestination(before) : arrivalDestination(before, operation.data.clinicArrival));
         if (!clinic) return executeOperation(operation);
         const saves = [];
         // Calling 911 alone does not supply a different destination for our team.
-        if (before.timestamps.emsRequested && before.ems.destination !== 'Main Medical') {
+        if (isArrival && before.timestamps.emsRequested && before.ems.destination !== 'Main Medical') {
             saves.push(executeOperation({ type: 'call.patch', callId: before.id, data: { fields: [{ path: 'ems.destination', expected: before.ems.destination, value: 'Main Medical' }] } }));
             if (rowCall(before.id)?.ems?.destination !== 'Main Medical') return Promise.all(saves).then(results => results.every(Boolean));
         }
@@ -1275,7 +1456,9 @@
         saves.push(executeOperation(operation));
         const call = rowCall(operation.callId);
         if (current.revision === revision || !call) return Promise.all(saves).then(results => results.every(Boolean));
-        const ids = new Set(C.assigned(call).filter(a => a.stage === 'arrived' && (!operation.data.teamId || a.teamId === operation.data.teamId)).map(a => a.teamId));
+        const groupId = isAttachment ? operation.data.attachToTeamId : operation.data.teamId;
+        const responders = groupId ? C.responseGroup(call, groupId) : C.assigned(call);
+        const ids = new Set(responders.filter(a => a.stage === 'arrived').map(a => a.teamId));
         const board = C.clone(current.board); let changed = false;
         for (const team of board.teams) if (ids.has(team.id) && team.zone !== 'clinic-zone') { team.zone = 'clinic-zone'; changed = true; }
         // Enqueue placement immediately, ahead of a subsequent Clear unit action.
@@ -1285,7 +1468,7 @@
     function executeOperation(operation) {
         if(operation.callId&&operation.type!=='call.collaborate')operation.editId||=uid();
         if (boardTimer && !['board.replace', 'board.patch', 'notes.update'].includes(operation.type)) void flushBoard();
-        if (readonly() && !(operation.type === 'event.reopen' && current && user?.role === 'supervisor') && !(operation.type.startsWith('wheelchair.') && screen === 'dispatch' && current && ['dispatcher','supervisor'].includes(user?.role) && !syncView?.accessDenied)) { notify('This event is read-only.', true); return Promise.resolve(false); }
+        if (readonly() && !(operation.type === 'event.reopen' && current && user?.role === 'supervisor') && !(operation.type.startsWith('wheelchair.') && screen === 'dispatch' && current && ['dispatcher','supervisor'].includes(user?.role) && !syncView?.accessDenied)) { notify('This show is read-only.', true); return Promise.resolve(false); }
         if (operation.type === 'call.create' && !operation.callId) operation.callId = uid();
         if (operation.type === 'call.resource.add' && !operation.taskId) operation.taskId = uid();
         if (mode === 'shared' && operation.type === 'board.replace') {
@@ -1344,18 +1527,40 @@
     renderBoard = function () { original.renderBoard(); syncPostEditing(); decorateUnits(); renderAudit(); };
     renderVenueMap = function () { original.renderVenueMap(); decorateMap(); };
     renderVenueUnits = function () { original.renderVenueUnits(); decorateUnits(); };
-    renderVenueInspector = function () { original.renderVenueInspector(); decorateUnits(); };
+    renderVenueInspector = function () {
+        original.renderVenueInspector(); decorateUnits();
+        const id = selectedVenueTeam, team = current?.board.teams.find(t => t.id === id);
+        const work = team ? C.workForTeam(current, id) : [], calls = [...new Map(work.map(item => [item.call.id, item.call])).values()];
+        const links = $('unit-call-links'), key = calls.map(call => call.id + ':' + call.number).join(',');
+        if (links.dataset.calls !== key) {
+            links.replaceChildren(); links.dataset.calls = key;
+            for (const call of calls) {
+                const button = document.createElement('button'); button.type = 'button'; button.className = 'text-btn'; button.dataset.openCall = call.id; button.textContent = 'View call #' + call.number;
+                links.append(button);
+            }
+        }
+        const action = $('unit-call-action');
+        action.setAttribute('aria-label', team ? 'Start a call with ' + team.name : 'Start a call');
+        action.hidden = !team || !!work.length;
+        action.disabled = readonly() || !team || !['roaming', 'availableonscene'].includes(team.status) || isOnMealBreak(team);
+        for (const field of [$('venue-selected-status'), $('venue-selected-destination'), $('venue-meal-action')]) field.disabled = readonly();
+        const outOfService = $('unit-out-of-service');
+        outOfService.disabled = readonly() || !team || work.length > 0;
+        outOfService.setAttribute('aria-label', team ? 'Take ' + team.name + ' out of service' : 'Out of service');
+        outOfService.title = work.length ? 'Clear this unit from its call or resource task first.' : 'Remove this team from the active board. Past call records are kept.';
+    };
     $('venue-search').addEventListener('input', decorateUnits);
     $('venue-unit-filter').addEventListener('change', decorateUnits);
     renderTimestamps = renderAudit;
     updateStatus = function (id, status) {
-        if (readonly()) return notify('This event is read-only or is waiting for a save.', true);
+        if (readonly()) return notify('This show is read-only or is waiting for a save.', true);
         const c = C.linkedCall(current, id);
         if (!c) return original.updateStatus(id, status);
         const work = C.workForTeam(current, id);
         if (work.length !== 1 || work[0].type !== 'response') { notify('Update the individual call response or complete its Resources task.', true); applyCurrent(); return; }
         if (['roaming', 'availableonscene'].includes(status)) {
-            if (confirm(`Release this unit from call #${c.number}? The call will remain open.`)) void execute({ type: 'call.release', callId: c.id, data: { teamId: id, availableOnScene: status === 'availableonscene' } });
+            const names = C.responseGroup(c, id).map(a => a.name).join(', ');
+            if (confirm(`Release ${names} from call #${c.number}? The call will remain open.`)) void execute({ type: 'call.release', callId: c.id, data: { teamId: id, availableOnScene: status === 'availableonscene' } });
             else applyCurrent();
             return;
         }
@@ -1372,12 +1577,7 @@
         else void execute({ type: 'call.progress', callId: c.id, data: { stage, teamId: id } });
     };
     cycleTeamStatus = function (id, view, focus) {
-        const c = current && C.linkedCall(current, id);
-        if (c) return openCall(c.id);
-        const t = teams.find(x => x.id === id);
-        if (t && ['roaming', 'availableonscene'].includes(t.status)) return openCallForm(null, id);
-        if (t && !['onscene', 'transporting', 'atclinic'].includes(t.status)) return notify('Use the roster status menu to change this unit.');
-        return original.cycleTeamStatus(id, view, focus);
+        selectVenueTeam(id, focus);
     };
     moveTeam = function (id, locationId) {
         if (readonly()) return;
@@ -1406,10 +1606,30 @@
     };
     setDispatchMode = function (active, restoreFocus) {
         original.setDispatchMode(active, restoreFocus);
-        displayMenu.hidden = !active;
-        if (!active) displayMenu.open = false;
-        (active && selectedVenue === 'bill-graham' ? $('venue-content') : shell).prepend(dock);
+        displayMenu.hidden = true;
+        (active ? shell : unitWorkspace.querySelector('.unit-workspace-layout')).append(unitSidebar);
     };
+    $('unit-call-action').addEventListener('click', () => {
+        const team = current?.board.teams.find(t => t.id === selectedVenueTeam);
+        if (team && !readonly() && ['roaming', 'availableonscene'].includes(team.status) && !isOnMealBreak(team)) void openCallForm(null, team.id);
+    });
+    $('unit-out-of-service').addEventListener('click', () => {
+        const team = current?.board.teams.find(t => t.id === selectedVenueTeam);
+        if (!team || readonly()) return;
+        if (C.workForTeam(current, team.id).length) return notify('Clear this unit from its call or resource task before taking it out of service.', true);
+        deleteTeam(team.id);
+        if (!teams.some(t => t.id === team.id)) {
+            selectedVenueTeam = null; renderVenueInspector();
+            notify(team.name + ' is out of service and has been removed from the active board.');
+            $('venue-search').focus({ preventScroll: true });
+        }
+    });
+    unitWorkspace.addEventListener('click', event => {
+        if (event.target.closest('[data-select-unit]')) boardSetupMenu.open = false;
+    });
+    setupPanel.addEventListener('click', event => {
+        if (event.target.closest('[data-select-unit]')) boardSetupMenu.open = false;
+    });
 
     function makeTrainingExample() {
         const now = Date.now(), b = blankBoard('Bill Graham Civic Auditorium');
@@ -1468,7 +1688,7 @@
     }
     async function bootstrap() {
         content.inert = true;
-        if (location.protocol === 'file:') return startTraining();
+        if (location.protocol === 'file:' || document.documentElement.dataset.preview === 'training') return startTraining();
         try {
             const response = await fetch('./api/session', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(7000) });
             if (response.status === 404) {
@@ -1590,12 +1810,13 @@
         }
         if (target.dataset.eventTool) {
             $('event-menu').open = false;
+            boardSetupMenu.open = false;
             try {
                 const action = target.dataset.eventTool;
                 if (action === 'shows') await showShows();
                 if (action === 'create') openEventForm();
                 if (action === 'edit') openEventForm(true);
-                if (action === 'status' && current && confirm(`${current.status === 'closed' ? 'Reopen' : 'Close'} this event?`)) await execute({ type: current.status === 'closed' ? 'event.reopen' : 'event.close' });
+                if (action === 'status' && current && confirm(`${current.status === 'closed' ? 'Reopen' : 'Close'} this show?`)) await execute({ type: current.status === 'closed' ? 'event.reopen' : 'event.close' });
                 if (action === 'signin') openLogin('Sign in with the same account to sync your saved changes.');
                 if (action === 'conflicts') reviewConflicts();
                 if (action === 'users') await manageUsers();
@@ -1863,11 +2084,17 @@
         const call = rowCall(row.dataset.callId); if (!call) return;
         selectedCallId = call.id;
         if (button.hasAttribute('data-row-more')) { showExtra(call.id); return; }
+        if (button.hasAttribute('data-row-attach')) { openAttachUnits(call.id, button.dataset.leadTeamId); return; }
         if (button.hasAttribute('data-row-resources')) { showResources(call.id); return; }
         if (button.dataset.rowTool === 'history') return loadRowHistory(call.id);
         if (button.dataset.rowTool === 'print') return printCall();
         if (button.hasAttribute('data-row-ems')) return activateEMS(call.id);
         if (readonly()) return;
+        if (button.hasAttribute('data-row-detach')) {
+            closeInlineDropdown();
+            await execute({ type: 'call.release', callId: call.id, data: { teamId: button.dataset.teamId, detachOnly: true } });
+            return;
+        }
         if (button.hasAttribute('data-task-complete')) await execute({ type: 'call.resource.complete', callId: call.id, data: { taskId: button.dataset.taskId } });
         else if (button.hasAttribute('data-row-response') || button.hasAttribute('data-unit-response')) {
             const intent = pressedResponses.get(button) || { stage: button.dataset.nextStage, teamId: button.dataset.teamId }; pressedResponses.delete(button);
@@ -1905,9 +2132,44 @@
     // Wheelchair inventory is stored on the event and uses the shared action queue.
     const WC = window.DispatchWheelchairs;
     let wheelchairState = WC.create(0, 0);
+    let setupChairSaving = false;
     let wcSubmitting = false, wcResumeAfterSetup = null;
     let wcQueue = Promise.resolve();
     function wcSyncState() { wheelchairState = WC.normalize(current?.wheelchairInventory); }
+    function syncSetupWheelchairs() {
+        const form = $('setup-wheelchair-form');
+        if (!form || !current) return;
+        const state = WC.normalize(current.wheelchairInventory), counts = WC.counts(state), note = $('setup-chair-note');
+        const changed = form.dataset.eventId !== current.id;
+        if (changed) { form.dataset.eventId = current.id; form.dataset.dirty = 'false'; note.dataset.message = ''; note.dataset.error = 'false'; }
+        const locked = state.chairs.some(chair => chair.status !== 'available');
+        for (const field of form.querySelectorAll('input')) {
+            if (changed || form.dataset.dirty !== 'true' && document.activeElement !== field) field.value = counts[field.name || field.getAttribute('name')];
+            field.disabled = readonly() || busy || setupChairSaving || locked;
+        }
+        form.querySelector('button[type="submit"]').disabled = readonly() || busy || setupChairSaving || locked;
+        note.textContent = locked ? 'Return all wheelchairs before changing starting counts.' : note.dataset.message || '';
+        note.hidden = !note.textContent;
+    }
+    $('setup-wheelchair-form').addEventListener('input', () => {
+        $('setup-wheelchair-form').dataset.dirty = 'true';
+        $('setup-chair-note').dataset.message = ''; $('setup-chair-note').dataset.error = 'false';
+    });
+    $('setup-wheelchair-form').addEventListener('submit', async event => {
+        event.preventDefault();
+        if (readonly() || busy || setupChairSaving) return;
+        const form = event.target, values = new FormData(form), eventId = current.id, note = $('setup-chair-note');
+        if (form.dataset.eventId !== eventId) return;
+        setupChairSaving = true; note.dataset.message = ''; note.dataset.error = 'false'; syncSetupWheelchairs();
+        try {
+            if (['clinic', 'table'].some(name => values.get(name) == null || values.get(name) === '')) throw Error('Enter a wheelchair count for both locations.');
+            await wcAction('wheelchair.setup', { clinic: Number(values.get('clinic')), table: Number(values.get('table')) });
+            if (current?.id !== eventId) return;
+            form.dataset.dirty = 'false'; note.dataset.message = 'Wheelchair counts saved.';
+        } catch (error) {
+            if (current?.id === eventId) { note.dataset.message = error.message; note.dataset.error = 'true'; }
+        } finally { setupChairSaving = false; syncSetupWheelchairs(); }
+    });
     function wcHome() { wcResumeAfterSetup = null; wcSyncState(); if (WC.counts(wheelchairState).total === 0) openWheelchairSetup(); else openWheelchairManager(); }
     const wcIconBody = '<circle cx="15" cy="4" r="2" fill="currentColor" stroke="none"/><path d="m13 8-2 6h7l2 6M12 10h5M9 12a5 5 0 1 0 6 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>';
     const wcIcon = `<svg viewBox="0 0 24 24" aria-hidden="true">${wcIconBody}</svg>`;
@@ -1924,8 +2186,7 @@
     wcSummary.setAttribute('aria-haspopup', 'dialog');
     const wcHeading = document.createElement('div'); wcHeading.className = 'wc-heading-tools';
     const wcTitle = dock.querySelector('.call-console-heading');
-    boardSetupMenu.append(boardSetup);
-    wcTitle.parentElement.insertBefore(wcHeading, wcTitle); wcHeading.append(wcTitle, wcSummary, boardSetupMenu);
+    wcTitle.parentElement.insertBefore(wcHeading, wcTitle); wcHeading.append(wcTitle, wcSummary);
     wcSummary.addEventListener('click', wcHome);
     wcDialog.addEventListener('keydown', event => event.stopPropagation());
     wcDialog.addEventListener('cancel', () => { wcPending = null; wcResumeAfterSetup = null; wcDialogKind = ''; });
@@ -1934,6 +2195,7 @@
     });
 
     function wcModal(title, body, kind) {
+        closeInlineDropdown();
         wcDialogKind = kind;
         wcDialog.dataset.view = kind;
         wcDialog.dataset.eventId = current?.id || '';
@@ -1953,7 +2215,7 @@
     }
     function wcLocation(chair) {
         if (chair.purpose === 'discharge') return 'With clinic staff for discharge';
-        if (chair.location === 'scene') return current?.calls.find(c => c.id === chair.callId)?.location || 'With responding team';
+        if (chair.location === 'scene') return current?.calls.find(c => c.id === chair.callId)?.location || 'With responding unit';
         if (chair.location === 'transport') return 'Transporting to ' + (chair.destination || 'clinic');
         return chair.location === 'clinic' ? 'At clinic, still in use' : WC.placeName(chair.location);
     }
@@ -2039,10 +2301,11 @@
     function renderWheelchairTracking() {
         if (!current) return;
         wcSyncState();
+        syncSetupWheelchairs();
         const n = WC.counts(wheelchairState), x = WC.exceptions(wheelchairState);
         wcSummary.classList.toggle('wc-needs-setup', n.total === 0);
-        wcSummary.innerHTML = n.total === 0 ? 'Set up wheelchair tracking' : `<span class="wc-caption">Wheelchairs</span><span data-empty="${n.clinic === 0}">Clinic <b>${n.clinic}</b></span><span data-empty="${n.table === 0}">Table service <b>${n.table}</b></span><span>In use <b>${n.busy}</b></span>${x.pending ? `<span class="wc-attention">Return <b>${x.pending}</b></span>` : ''}${x.unavailable ? `<span>Unavailable <b>${x.unavailable}</b></span>` : ''}`;
-        wcSummary.setAttribute('aria-label', n.total === 0 ? 'Set up wheelchair tracking' : `Wheelchairs. ${n.clinic} available at clinic, ${n.table} at table service, ${n.busy} in use, ${x.pending} need return, ${x.unavailable} unavailable.`);
+        wcSummary.innerHTML = n.total === 0 ? '<span class="wc-caption">Wheelchairs</span><span>Not set up</span><span class="wc-manage-label">Set up</span>' : `<span class="wc-caption">Wheelchairs</span><span data-empty="${n.clinic === 0}">Clinic <b>${n.clinic}</b></span><span data-empty="${n.table === 0}">Table service <b>${n.table}</b></span><span>In use <b>${n.busy}</b></span>${x.pending ? `<span class="wc-attention">Return <b>${x.pending}</b></span>` : ''}${x.unavailable ? `<span>Unavailable <b>${x.unavailable}</b></span>` : ''}<span class="wc-manage-label">Manage</span>`;
+        wcSummary.setAttribute('aria-label', n.total === 0 ? 'Wheelchairs: not set up. Set up wheelchair tracking.' : `Manage wheelchairs. ${n.clinic} available at clinic, ${n.table} at table service, ${n.busy} in use, ${x.pending} need return, ${x.unavailable} unavailable.`);
         for (const [callId, refs] of rowCache) {
             const chairs = WC.allForCall(wheelchairState, callId), chair = chairs[0];
             let note = refs.resourcePanel.querySelector('.wc-resource-note');
@@ -2091,26 +2354,25 @@
     }
     function openWheelchairDetails(id) {
         wcSyncState(); const chair = WC.chair(wheelchairState, id);
-        wcModal('Wheelchair', `<p>${esc(wcChairTitle(chair))}</p><div class="wc-choice-list">${chair.status !== 'unavailable' ? `<button class="secondary-btn" type="button" data-wc-return-view="${id}">Return wheelchair</button><button class="secondary-btn" type="button" data-wc-handoff-view="${id}">Hand off to team</button>${chair.callId && current.calls.find(c => c.id === chair.callId)?.assignments.some(a => a.teamId === chair.teamId && a.releasedAt === null && ['onscene','transporting'].includes(a.stage)) ? `<button class="secondary-btn" type="button" data-wc-mode-view="${id}">Change transport method</button>` : ''}${chair.status === 'in-use' ? `<button class="secondary-btn" type="button" data-wc-release="${id}" data-version="${chair.version}">Cancel wheelchair request</button>` : ''}` : `<button class="secondary-btn" type="button" data-wc-return-view="${id}">Restore wheelchair</button>`}<button class="secondary-btn" type="button" data-wc-unavailable-view="${id}">Mark unavailable</button></div><div class="wc-dialog-footer"><button class="secondary-btn" type="button" data-wc-back>Back</button></div>`, 'chair');
+        wcModal('Wheelchair', `<p>${esc(wcChairTitle(chair))}</p><div class="wc-choice-list">${chair.status !== 'unavailable' ? `<button class="secondary-btn" type="button" data-wc-return-view="${id}">Return wheelchair</button><button class="secondary-btn" type="button" data-wc-handoff-view="${id}">Hand off to unit</button>${chair.callId && current.calls.find(c => c.id === chair.callId)?.assignments.some(a => a.teamId === chair.teamId && a.releasedAt === null && ['onscene','transporting'].includes(a.stage)) ? `<button class="secondary-btn" type="button" data-wc-mode-view="${id}">Change transport method</button>` : ''}${chair.status === 'in-use' ? `<button class="secondary-btn" type="button" data-wc-release="${id}" data-version="${chair.version}">Cancel wheelchair request</button>` : ''}` : `<button class="secondary-btn" type="button" data-wc-return-view="${id}">Restore wheelchair</button>`}<button class="secondary-btn" type="button" data-wc-unavailable-view="${id}">Mark unavailable</button></div><div class="wc-dialog-footer"><button class="secondary-btn" type="button" data-wc-back>Back</button></div>`, 'chair');
     }
     function openWheelchairHandoff(id) {
         const chair = WC.chair(wheelchairState, id);
-        wcModal('Hand off wheelchair', `<form id="wc-handoff-form" data-chair-id="${id}" data-version="${chair.version}"><label>Receiving team<select name="teamId" required><option value="">Select team</option>${current.board.teams.filter(t => t.id !== chair.teamId).map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></label><div class="wc-dialog-footer"><button class="secondary-btn" type="button" data-wc-back>Back</button><button class="primary-btn" type="submit">Hand off</button></div></form>`, 'handoff');
+        wcModal('Hand off wheelchair', `<form id="wc-handoff-form" data-chair-id="${id}" data-version="${chair.version}"><label>Receiving unit<select name="teamId" required><option value="">Select unit</option>${current.board.teams.filter(t => t.id !== chair.teamId).map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></label><div class="wc-dialog-footer"><button class="secondary-btn" type="button" data-wc-back>Back</button><button class="primary-btn" type="submit">Hand off</button></div></form>`, 'handoff');
     }
     function openWheelchairAdd() {
         const calls = current.calls.filter(C.active);
-        wcModal('Add another wheelchair', `<form id="wc-add-form"><label>Call<select name="callId" required>${calls.map(c => `<option value="${c.id}">Call #${c.number} · ${esc(c.location)}</option>`).join('')}</select></label><label>Team<select name="teamId" required>${current.board.teams.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></label>${sourceChoices(null)}<div class="wc-dialog-footer"><button class="secondary-btn" type="button" data-wc-back>Back</button><button class="primary-btn" type="submit" ${calls.length ? '' : 'disabled'}>Add wheelchair</button></div></form>`, 'add');
+        wcModal('Add another wheelchair', `<form id="wc-add-form"><label>Call<select name="callId" required>${calls.map(c => `<option value="${c.id}">Call #${c.number} · ${esc(c.location)}</option>`).join('')}</select></label><label>Unit<select name="teamId" required>${current.board.teams.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></label>${sourceChoices(null)}<div class="wc-dialog-footer"><button class="secondary-btn" type="button" data-wc-back>Back</button><button class="primary-btn" type="submit" ${calls.length ? '' : 'disabled'}>Add wheelchair</button></div></form>`, 'add');
     }
     function openWheelchairUnavailable(id) {
         const candidates = id ? wheelchairState.chairs.filter(c => c.id === id && c.status !== 'unavailable') : wheelchairState.chairs.filter(c => c.status === 'available');
         wcModal('Unavailable wheelchair', `<form id="wc-unavailable-form"><label>Chair<select name="chairId" required>${candidates.map((c, i) => `<option value="${c.id}">${esc(wcChairTitle(c))}${candidates.length > 1 ? ' · Chair ' + (i + 1) : ''}</option>`).join('')}</select></label><label>Reason<select name="reason" required>${['Missing','Broken','Cleaning','Other'].map(s => `<option>${s}</option>`).join('')}</select></label>${candidates.length ? '' : '<p class="wc-muted">Open a chair in use to mark it unavailable.</p>'}<div class="wc-dialog-footer"><button class="secondary-btn" type="button" data-wc-back>Back</button><button class="primary-btn" type="submit" ${candidates.length ? '' : 'disabled'}>Mark unavailable</button></div></form>`, 'unavailable');
     }
     function openWheelchairEarlyClear(operation) {
-        wcPending = { ...operation, wheelchairEventId: current.id };
-        wcModal('Wheelchair after clearing', `<form id="wc-clear-form"><div class="wc-choice-list">${[['patient','Stays with the patient'],['later','Needs return'],['clinic','Returned to clinic'],['table','Returned to table service']].map(([v,t]) => `<label class="wc-choice"><input type="radio" name="disposition" value="${v}" required><span>${t}</span></label>`).join('')}</div><div class="wc-dialog-footer"><button class="secondary-btn" type="button" data-wc-close>Cancel</button><button class="primary-btn" type="submit">Clear team</button></div></form>`, 'clear');
+        openInlineResponseOptions(operation, 'clear', `<form id="wc-clear-form"><p class="dropdown-heading">Wheelchair after clearing</p><div class="transport-method-list">${[['patient','Stays with the patient'],['later','Needs return'],['clinic','Returned to clinic'],['table','Returned to table service']].map(([v,t]) => `<label class="transport-choice"><input type="radio" name="disposition" value="${v}" required><span>${t}</span></label>`).join('')}</div><p class="dropdown-error" role="alert" data-dropdown-error hidden></p><div class="dropdown-actions"><button class="secondary-btn" type="button" data-close-dropdown>Cancel</button><button class="primary-btn" type="submit">Clear unit</button></div></form>`);
     }
     function sourceChoices(existing) {
-        if (existing) return '<p class="wc-attached">This call already has a wheelchair. It will go with the transporting team.</p>';
+        if (existing) return '<p class="wc-attached">This call already has a wheelchair. It will go with the transporting unit.</p>';
         const n = WC.counts(wheelchairState), source = n.table ? 'table' : 'clinic';
         if (n.total === 0) return '<button class="secondary-btn" type="button" data-wc-resume-setup>Set up wheelchair tracking</button>';
         const pending = wheelchairState.chairs.filter(c => c.status === 'needs-return');
@@ -2118,13 +2380,68 @@
     }
     function openWheelchairTransport(operation) {
         const call = rowCall(operation.callId), existing = WC.transportChairs(wheelchairState, call.id, operation.data.teamId)[0];
-        wcPending = { ...operation, wheelchairEventId: current.id };
-        wcModal(`Start transport · Call #${call.number}`, `<p>How is the patient moving?</p><form id="wc-transport-form"><div class="wc-choice-list">${[['wheelchair', 'Wheelchair'], ['walking', 'Ambulating / assisted walking'], ['gurney', 'Gurney']].map(([value, label]) => `<label class="wc-choice"><input name="mode" type="radio" value="${value}" required ${existing && value === 'wheelchair' ? 'checked' : ''}><span>${label}</span></label>`).join('')}</div><div id="wc-transport-source" ${existing ? '' : 'hidden'}>${sourceChoices(existing)}</div><div class="wc-dialog-footer"><button class="secondary-btn" type="button" data-wc-close>Cancel</button><button class="primary-btn" type="submit">Start transport</button></div></form>`, 'transport');
+        const title = operation.type === 'wheelchair.transportMode' ? 'Change transport method' : 'Start transport';
+        const mode = C.assigned(call).find(a => a.teamId === operation.data.teamId)?.transportMode || (existing ? 'wheelchair' : '');
+        openInlineResponseOptions(operation, 'transport', `<form id="wc-transport-form"><p class="dropdown-heading">${title}</p><div class="transport-method-list">${[['wheelchair', 'Wheelchair'], ['walking', 'Ambulating / assisted walking'], ['gurney', 'Gurney']].map(([value, label]) => `<label class="transport-choice"><input name="mode" type="radio" value="${value}" required ${mode === value ? 'checked' : ''}><span>${label}</span></label>`).join('')}</div><div id="wc-transport-source" ${mode === 'wheelchair' ? '' : 'hidden'}>${sourceChoices(existing)}</div><p class="dropdown-error" role="alert" data-dropdown-error hidden></p><div class="dropdown-actions"><button class="secondary-btn" type="button" data-close-dropdown>Cancel</button><button class="primary-btn" type="submit">${title}</button></div></form>`);
     }
+    function openInlineResponseOptions(operation, kind, html) {
+        const call = rowCall(operation.callId), assignment = call && C.assigned(call).find(a => a.teamId === operation.data.teamId);
+        if (!assignment || readonly()) return;
+        if (inlineDropdownState?.kind === kind && inlineDropdownState.callId === call.id && inlineDropdownState.teamId === assignment.teamId) return closeInlineDropdown(true);
+        if (wcDialog.open) wcDialog.close();
+        wcPending = null; wcResumeAfterSetup = null;
+        const refs = rowCache.get(call.id); if (!refs) return;
+        if (refs.row.hidden) focusCallRow(call.id);
+        const status = $('venue-selected-status'), anchor = document.activeElement === status ? status : refs.response;
+        openInlineDropdown({ kind, callId: call.id, teamId: assignment.teamId, anchor, expectedStage: assignment.stage, operation: { ...C.clone(operation), wheelchairEventId: current.id }, label: kind === 'clear' ? 'Wheelchair after clearing' : 'Transport options' }, html);
+    }
+    inlineDropdown.addEventListener('change', event => {
+        if (event.target.name === 'mode' || event.target.getAttribute('name') === 'mode') {
+            $('wc-transport-source').hidden = event.target.value !== 'wheelchair'; positionInlineDropdown();
+        }
+    });
+    inlineDropdown.addEventListener('click', event => {
+        if (event.target.closest('[data-close-dropdown]')) { event.preventDefault(); closeInlineDropdown(true); }
+        else if (event.target.closest('[data-wc-resume-setup]')) {
+            event.preventDefault(); event.stopPropagation(); closeInlineDropdown(); wcResumeAfterSetup = null;
+            boardSetupMenu.open = true; eventMenu.open = false;
+            $('open-show-setup').setAttribute('aria-expanded', 'true'); syncSetupWheelchairs();
+            $('setup-wheelchair-form').querySelector('[name="clinic"]').focus({ preventScroll: true });
+        }
+    });
+    inlineDropdown.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (!inlineDropdownState || inlineDropdownSaving || readonly()) return;
+        const state = inlineDropdownState, form = event.target, values = new FormData(form);
+        if (!state.operation || current?.id !== state.eventId) return closeInlineDropdown();
+        const operation = C.clone(state.operation), disabled = new Map([...form.querySelectorAll('input,button')].map(field => [field, field.disabled]));
+        inlineDropdownSaving = true;
+        try {
+            if (form.id === 'wc-transport-form') {
+                const mode = values.get('mode'); if (!['wheelchair','walking','gurney'].includes(mode)) throw Error('Choose a transport method.');
+                const source = values.get('source');
+                operation.data.wheelchairTransportChosen = true; operation.data.transportMode = mode;
+                if (source?.startsWith('chair:')) operation.data.wheelchairChairId = source.slice(6); else operation.data.wheelchairSource = source;
+            } else if (form.id === 'wc-clear-form') {
+                const disposition = values.get('disposition');
+                if (!['patient','later','clinic','table'].includes(disposition)) throw Error('Choose where the wheelchair will be.');
+                operation.data.wheelchairDisposition = disposition;
+            } else return;
+            C.applyOperation(current, operation, { now: Math.max(Date.now(), current.updatedAt + 1), actor: user.username, role: user.role, newId: uid() });
+            for (const field of form.querySelectorAll('input,button')) field.disabled = true;
+            if (!(await execute(operation))) throw Error('The response changed. Review its current status and try again.');
+            if (inlineDropdownState === state) closeInlineDropdown(true);
+        } catch (error) { if (inlineDropdownState === state) inlineDropdownError(error.message); }
+        finally {
+            inlineDropdownSaving = false;
+            for (const [field, value] of disabled) field.disabled = value;
+            refreshInlineDropdown();
+        }
+    });
     function openWheelchairResource(operation) {
         const call = rowCall(operation.callId), existing = WC.forCall(wheelchairState, call.id);
         wcPending = { ...operation, wheelchairEventId: current.id };
-        wcModal(`Wheelchair · Call #${call.number}`, `<p>${existing ? 'Use the wheelchair already attached to this call.' : 'Choose where the supporting team will collect the chair.'}</p><form id="wc-resource-form">${sourceChoices(existing)}<div class="wc-dialog-footer"><button class="secondary-btn" type="button" data-wc-close>Cancel</button><button class="primary-btn" type="submit">${existing ? 'Use attached wheelchair' : 'Attach wheelchair'}</button></div></form>`, 'resource');
+        wcModal(`Wheelchair · Call #${call.number}`, `<p>${existing ? 'Use the wheelchair already attached to this call.' : 'Choose where the supporting unit will collect the chair.'}</p><form id="wc-resource-form">${sourceChoices(existing)}<div class="wc-dialog-footer"><button class="secondary-btn" type="button" data-wc-close>Cancel</button><button class="primary-btn" type="submit">${existing ? 'Use attached wheelchair' : 'Attach wheelchair'}</button></div></form>`, 'resource');
     }
     function openWheelchairReturn(id) {
         const chair = wheelchairState.chairs.find(c => c.id === id);
@@ -2221,6 +2538,10 @@
     const wcInFlight = new Set();
     execute = async function (operation) {
         wcSyncState();
+        if (['call.progress','call.correctStage','call.release'].includes(operation.type) && operation.data?.teamId && !operation.data.detachOnly) {
+            const call = rowCall(operation.callId), lead = call && C.responseGroup(call, operation.data.teamId).find(a => !a.attachedToTeamId);
+            if (lead) operation = { ...operation, data: { ...operation.data, teamId: lead.teamId } };
+        }
         if (operation.wheelchairEventId && operation.wheelchairEventId !== current?.id) { notify('The show changed. Reopen the action.', true); return false; }
         if (operation.type === 'call.progress' && operation.data?.stage === 'transporting' && !operation.data.wheelchairTransportChosen) { openWheelchairTransport(operation); return false; }
         if (operation.type === 'call.resource.add' && operation.data?.resource?.toLowerCase() === 'wheelchair' && !operation.data.wheelchairResourceChosen) { openWheelchairResource(operation); return false; }
@@ -2246,7 +2567,7 @@
     const wcBaseApply = applyCurrent;
     applyCurrent = function () { wcSyncState(); const result = wcBaseApply(); renderWheelchairTracking(); return result; };
     const wcBaseCalls = renderCalls;
-    renderCalls = function () { const result = wcBaseCalls(); renderWheelchairTracking(); return result; };
+    renderCalls = function () { const result = wcBaseCalls(); renderWheelchairTracking(); refreshInlineDropdown(); return result; };
     const wcBaseArrange = arrangeVenueLabels;
     arrangeVenueLabels = function (svg) { addWheelchairMapStock(svg); return wcBaseArrange(svg); };
     for (const [name, originalRenderer] of [['map', renderVenueMap], ['units', renderVenueUnits], ['board', renderBoard]]) {

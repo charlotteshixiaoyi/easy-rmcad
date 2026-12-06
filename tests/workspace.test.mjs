@@ -58,9 +58,11 @@ test('Resources and More expand distinct interfaces below the same call', async 
  await row(h,id).querySelector('[data-row-more]').fire('click').done; await extra.querySelector('[data-row-tool="history"]').fire('click').done;
  assert.equal(extra.querySelector('.row-history'),null); assert.ok(h.el('workspace-dialog').open); assert.ok(h.document.querySelector('.call-history-popup'));
 });
-test('a map unit can create and dispatch an unknown call in one recorded action', async () => {
+test('selecting a map unit leaves records unchanged until New call with this unit is chosen', async () => {
  const h=await harness(); const before=h.training.events[0].calls.length;
  h.run("cycleTeamStatus('t_training_2','venue')");
+ assert.equal(h.training.events[0].calls.length,before);
+ await h.click('#unit-call-action');
  assert.equal(h.training.events[0].calls.length,before+1); assert.equal(last(h).stage,'dispatched');
  assert.equal(last(h).assignments[0].teamId,'t_training_2'); assert.equal(last(h).patient.chiefComplaint,'');
 });
@@ -115,7 +117,7 @@ test('a response button cannot advance two stages if the row updates between poi
 });
 test('the same call rows remain available in full-screen dispatch and on return',async()=>{
  const h=await harness();await h.click('#new-call');const id=last(h).id;const first=row(h,id);
- h.run('setDispatchMode(true)');assert.equal(h.el('call-dock').parentElement.id,'venue-content');assert.equal(row(h,id),first);
+ h.run('setDispatchMode(true)');assert.equal(h.el('call-dock').parentElement.className,'workspace-shell');assert.equal(row(h,id),first);
  h.run('setDispatchMode(false)');assert.ok(h.el('call-dock').parentElement.classList.contains('workspace-shell'));assert.equal(row(h,id),first);
 });
 

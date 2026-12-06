@@ -21,11 +21,19 @@
         const call = event.calls.find(c => c.id === operation.callId);
         if (!call) return null;
         if (operation.type === 'call.patch') return JSON.stringify(operation.data.fields.map(f => [f.path, at(call, f.path)]));
-        if (operation.type === 'call.assign') return JSON.stringify([C.active(call), !!C.assigned(call).find(a => a.teamId === operation.data.teamId)]);
+        if (operation.type === 'call.assign') {
+            if (operation.data.attachToTeamId) {
+                const lead = C.responseGroup(call, operation.data.attachToTeamId).find(a => !a.attachedToTeamId);
+                const ids = operation.data.teamIds || [operation.data.teamId];
+                return JSON.stringify([C.active(call), lead?.teamId, ids.map(id => !!C.assigned(call).find(a => a.teamId === id))]);
+            }
+            return JSON.stringify([C.active(call), !!C.assigned(call).find(a => a.teamId === operation.data.teamId)]);
+        }
         if (operation.type === 'call.resource.add') return C.active(call);
         if (operation.type === 'call.resource.complete') return JSON.stringify([C.active(call), call.resourceTasks.find(t => t.id === operation.data.taskId)?.completedAt]);
         if (['call.progress', 'call.correctStage', 'call.release'].includes(operation.type)) {
             const assignment = C.assigned(call).find(a => a.teamId === operation.data?.teamId) || C.assigned(call)[0];
+            if (assignment?.attachedToTeamId || operation.data?.detachOnly) return JSON.stringify([C.active(call), assignment?.teamId, assignment?.stage, assignment?.releasedAt, assignment?.attachedToTeamId]);
             return JSON.stringify([C.active(call), assignment?.teamId, assignment?.stage, assignment?.releasedAt]);
         }
         return JSON.stringify([call.stage, call.timestamps.emsRequested, call.resources]);

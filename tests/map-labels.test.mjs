@@ -197,7 +197,7 @@ test('labels that fit above their dot remain unboxed and use the same call-sign 
     readableMap();
 });
 
-test('clicking a displaced callout acts on its own unit and keeps all other units unchanged', () => {
+test('a displaced callout selects its own unit without changing records, and its status control updates only that unit', () => {
     show([team('t342', 'venue-1-grove', true, '342'), team('t343', 'venue-1-roaming', false, '343'), team('t345', 'venue-1-pit', false, '345')], { floor: '1' });
     const box = map().querySelector('.venue-label-callout');
     assert.ok(box);
@@ -205,6 +205,10 @@ test('clicking a displaced callout acts on its own unit and keeps all other unit
     const before = JSON.parse(state());
     run('suppressVenueClickUntil=0');
     box.click();
+    assert.deepEqual(JSON.parse(state()), before);
+    assert.equal(run('selectedVenueTeam'), id);
+    const status = document.getElementById('venue-selected-status');
+    status.value = 'onscene'; status.fire('change');
     const after = JSON.parse(state());
     assert.equal(after.teams.find(unit => unit.id === id).status, 'onscene');
     for (const unit of before.teams.filter(unit => unit.id !== id)) assert.deepEqual(after.teams.find(other => other.id === unit.id), unit);

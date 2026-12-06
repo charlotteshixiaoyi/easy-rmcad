@@ -291,16 +291,7 @@ function updateTimers() {
     updateMealBreakTimers(now);
 }
 function cycleTeamStatus(id, view = 'dispatch', focus = false) {
-    const team = teams.find(item => item.id === id);
-    if (!team) return;
-    if (team.status === 'onscene') {
-        if (view === 'venue') renderVenue();
-        showCallActions(id, view);
-        return;
-    }
-    const next = { roaming: 'onscene', transporting: 'atclinic', atclinic: 'roaming' };
-    updateStatus(id, next[team.status]);
-    if (focus) focusTeamStatus(id, view);
+    selectVenueTeam(id, focus);
 }
 
 function focusTeamStatus(id, view) {
@@ -522,7 +513,9 @@ function setBadgeLabel(badge, team) {
     const location = teamLocationName(team);
     const mealBreakLabel = isOnMealBreak(team) ? ': On meal break' : '';
     badge.title = `${team.name}: ${statusNames[team.status]}: ${location}${mealBreakLabel}`;
-    badge.setAttribute('aria-label', badge.title);
+    badge.setAttribute('aria-label', `Select ${badge.title}`);
+    badge.setAttribute('aria-pressed', String(selectedVenueTeam === team.id));
+    badge.classList[selectedVenueTeam === team.id ? 'add' : 'remove']('is-selected');
 }
 
 function boardPostSymbol(kind = 'post') {
@@ -631,10 +624,6 @@ function renderBoard() {
         if (isFixedPost(team)) badge.dataset.fixedPost = 'true';
         if (onBreak) badge.dataset.mealBreak = 'true';
         badge.draggable = true; badge.id = team.id;
-        if (team.status === 'onscene') {
-            badge.setAttribute('aria-haspopup', 'dialog');
-            badge.setAttribute('aria-expanded', 'false');
-        }
         setBadgeLabel(badge, team);
         badge.innerHTML = `<span class="team-name">${escapeHTML(team.name)}</span><span class="team-status">${statusNames[team.status]}</span><span class="team-timer" data-since="${team.statusSince}" aria-hidden="true">${elapsedStatus(team.statusSince)}</span>${mealBreakFlag}`;
         badge.addEventListener('click', e => {
@@ -654,7 +643,7 @@ function renderBoard() {
         if (isFixedPost(team)) row.dataset.fixedPost = 'true';
         if (onBreak) row.dataset.mealBreak = 'true';
         row.innerHTML = `
-            <th scope="row">${escapeHTML(team.name)}${mealBreakFlag}</th>
+            <th scope="row"><button type="button" class="roster-unit-select" data-select-unit="${team.id}">${escapeHTML(team.name)}</button>${mealBreakFlag}</th>
             <td><select id="status-${team.id}" aria-label="Unit status for ${escapeHTML(team.name)}" class="status-select" data-status="${team.status}">
                 ${Object.entries(statusNames).map(([value, label]) => `<option value="${value}" ${team.status === value ? 'selected' : ''}>${label}</option>`).join('')}
             </select></td>
@@ -663,6 +652,7 @@ function renderBoard() {
             </select></td>
             <td><button type="button" title="Remove unit" aria-label="Remove ${escapeHTML(team.name)}" class="delete-btn">×</button></td>`;
         row.querySelector('.delete-btn').addEventListener('click', () => deleteTeam(team.id));
+        row.querySelector('[data-select-unit]').addEventListener('click', () => selectVenueTeam(team.id, true));
         row.querySelector('.status-select').addEventListener('change', e => {
             updateStatus(team.id, e.target.value);
             document.getElementById(`status-${team.id}`)?.focus({ preventScroll: true });
@@ -695,6 +685,7 @@ function renderBoard() {
     document.getElementById('field-count').textContent = `${fieldCount} unit${fieldCount !== 1 ? 's' : ''}`;
     document.getElementById('clinic-count').textContent = `${clinicCount} unit${clinicCount !== 1 ? 's' : ''}`;
     document.getElementById('clinic-zone').dataset.empty = String(clinicCount === 0);
+    if (activeView !== 'venue') { renderVenueUnits(); renderVenueInspector(); }
     updateUndoControls();
 }
 function refresh() { hideCallActions(); renderBoard(); renderVenue(); saveBoard(); }
@@ -854,7 +845,7 @@ function billGrahamPostOptions(current) {
         }).join('');
 }
 function renderVenueControls() {
-    if (dispatchModeActive && document.body.classList.contains('is-board-dispatch-mode') !== (selectedVenue !== 'bill-graham')) exitDispatchMode(false);
+    if (dispatchModeActive && activeView === 'venue' && selectedVenue !== 'bill-graham') exitDispatchMode(false);
     document.getElementById('dispatch-mode-toggle').setAttribute('aria-controls', selectedVenue === 'bill-graham' ? 'venue-content' : 'dispatch-panel');
     const billGraham = selectedVenue === 'bill-graham';
     document.body.dataset.venue = selectedVenue;
@@ -911,15 +902,13 @@ function postOptions(team) {
 }
 
 function setDispatchMode(active, restoreFocus = true) {
-    const view = selectedVenue === 'bill-graham' ? 'venue' : 'dispatch';
-    if (active && activeView !== view) setView(view);
     dispatchModeActive = active;
     document.body.classList[active ? 'add' : 'remove']('is-dispatch-mode');
-    document.body.classList[active && selectedVenue !== 'bill-graham' ? 'add' : 'remove']('is-board-dispatch-mode');
+    document.body.classList[active && activeView === 'dispatch' ? 'add' : 'remove']('is-board-dispatch-mode');
     document.getElementById('dispatch-mode-status').hidden = !active;
     const button = document.getElementById('dispatch-mode-toggle');
     button.setAttribute('aria-pressed', String(active));
-    button.textContent = active ? 'Exit full-screen' : 'Full-screen dispatch';
+    button.textContent = active ? 'Exit full-screen' : 'Full-screen';
     if (!active) {
         hideCallActions();
         finishVenueDrag();
@@ -942,13 +931,11 @@ async function releaseDispatchFullscreen() {
 
 async function enterDispatchMode() {
     if (dispatchModeActive) return;
-    const view = selectedVenue === 'bill-graham' ? 'venue' : 'dispatch';
-    if (activeView !== view) setView(view);
     dispatchModeScroll = { x: window.scrollX || 0, y: window.scrollY || 0 };
     hideCallActions();
     finishVenueDrag();
     setDispatchMode(true);
-    venueMessage('Full-screen dispatch mode. Press Escape or choose Exit full-screen to return.');
+    venueMessage('Full-screen. Press Escape or choose Exit full-screen to return.');
     const page = document.documentElement;
     if (dispatchModeFullscreenPending || document.fullscreenElement || typeof page?.requestFullscreen !== 'function') return;
     dispatchModeFullscreenPending = true;
@@ -986,9 +973,9 @@ function initializeDispatchMode() {
 
 function setView(view, focus = false) {
     if (view !== 'venue') finishVenuePan();
-    if (dispatchModeActive && view !== (document.body.classList.contains('is-board-dispatch-mode') ? 'dispatch' : 'venue')) exitDispatchMode(false);
     hideCallActions();
     activeView = view;
+    document.body.classList[dispatchModeActive && view === 'dispatch' ? 'add' : 'remove']('is-board-dispatch-mode');
     document.body.classList[view === 'venue' ? 'add' : 'remove']('is-venue-view');
     for (const name of ['dispatch', 'venue']) {
         const tab = document.getElementById(`${name}-tab`);
@@ -1003,23 +990,39 @@ function setView(view, focus = false) {
 
 function venueMessage(message) { document.getElementById('venue-feedback').textContent = message; }
 
+function clearUnitSelection() {
+    selectedVenueTeam = null;
+    for (const team of teams) {
+        const badge = document.getElementById(team.id);
+        if (badge) setBadgeLabel(badge, team);
+    }
+    renderVenueUnits(); renderVenueInspector();
+    if (activeView === 'venue') renderVenueMap();
+    venueMessage('Unit selection cleared.');
+}
+
 function selectVenueTeam(id, focus = false) {
-    if (selectedVenue !== 'bill-graham') return;
     const team = teams.find(item => item.id === id);
     if (!team) return;
     selectedVenueTeam = id;
-    renderVenue();
-    venueMessage(`${team.name} selected. Choose a destination on the map or use Move to.`);
-    if (focus) document.querySelector(`#venue-unit-list [data-move-team="${id}"]`)?.focus({ preventScroll: true });
+    hideCallActions();
+    for (const unit of teams) {
+        const badge = document.getElementById(unit.id);
+        if (badge) setBadgeLabel(badge, unit);
+    }
+    renderVenueUnits();
+    renderVenueInspector();
+    if (activeView === 'venue') renderVenueMap();
+    venueMessage(`${team.name} selected. Use Status, Move to, or Meal break in Unit controls.`);
+    if (focus || window.innerWidth <= 800) {
+        const heading = document.getElementById('venue-selected-name');
+        if (focus) heading.focus({ preventScroll: true });
+        heading.scrollIntoView({ block: 'nearest' });
+    }
 }
 
 function cycleVenueTeamStatus(id, focus = false) {
-    if (selectedVenue !== 'bill-graham') return;
-    const team = teams.find(item => item.id === id);
-    if (!team) return;
-    selectedVenueTeam = id;
-    cycleTeamStatus(id, 'venue', focus);
-    venueMessage(callActionTeam === id ? `${team.name}: Choose Clear call or Start transport.` : `${team.name}: ${statusNames[team.status]}.`);
+    selectVenueTeam(id, focus);
 }
 
 function moveVenueTeam(id, destination) {
@@ -1064,6 +1067,7 @@ function renderVenue() {
 }
 
 function renderVenueUnits() {
+    document.getElementById('venue-unit-count').textContent = `${teams.length} unit${teams.length === 1 ? '' : 's'}`;
     const search = document.getElementById('venue-search').value.trim().toLowerCase();
     const filter = document.getElementById('venue-unit-filter').value;
     const filtered = [...teams].sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true, sensitivity: 'base' }))
@@ -1074,19 +1078,20 @@ function renderVenueUnits() {
     empty.textContent = teams.length ? 'No matching units' : 'No units';
     document.getElementById('venue-unit-list').innerHTML = filtered.map(team => {
         const post = venuePostForTeam(team);
-        const detail = post ? post.name : `Not placed: ${teamLocationName(team)}`;
+        const detail = post ? post.name : selectedVenue === 'bill-graham' ? `Not placed: ${teamLocationName(team)}` : teamLocationName(team);
         return `<button type="button" class="venue-unit" draggable="true" data-move-team="${team.id}" data-status="${team.status}"${isFixedPost(team) ? ' data-fixed-post="true"' : ''}${isOnMealBreak(team) ? ' data-meal-break="true"' : ''} aria-pressed="${selectedVenueTeam === team.id}" aria-label="Select ${escapeHTML(team.name)}, ${escapeHTML(detail)}, ${statusNames[team.status]}${isOnMealBreak(team) ? ', on meal break' : ''}"><span class="venue-unit-name">${escapeHTML(team.name)}</span><span class="venue-unit-state">${isOnMealBreak(team) ? 'Meal break' : statusNames[team.status]}</span><span class="venue-unit-post">${escapeHTML(detail)}</span></button>`;
     }).join('');
 }
 
 function renderVenueInspector() {
     const team = teams.find(item => item.id === selectedVenueTeam);
-    document.getElementById('venue-inspector').hidden = !team;
+    document.getElementById('venue-inspector').hidden = false;
+    document.getElementById('unit-selection-empty').hidden = !!team;
     document.getElementById('venue-selection').hidden = !team;
     document.getElementById('venue-canvas').dataset.selecting = String(Boolean(team));
     if (!team) return;
     document.getElementById('venue-selected-name').textContent = team.name;
-    document.getElementById('venue-selected-post').textContent = venuePostForTeam(team)?.name || `Not placed: ${teamLocationName(team)}`;
+    document.getElementById('venue-selected-post').textContent = venuePostForTeam(team)?.name || teamLocationName(team);
     const status = document.getElementById('venue-selected-status');
     status.dataset.status = team.status;
     status.innerHTML = Object.entries(statusNames).map(([value, label]) => `<option value="${value}"${value === team.status ? ' selected' : ''}>${label}</option>`).join('');
@@ -1102,8 +1107,8 @@ function renderVenueInspector() {
 function venueBallGradients(prefix) {
     const colors = {
         roaming: ['#b5efd1', '#278159', '#145c3e'], onscene: ['#ffbfc9', '#ce405b', '#96273e'],
-        transporting: ['#ffe1a8', '#b27a1e', '#805008'], atclinic: ['#b6dcff', '#3b81c9', '#245993'],
-        meal: ['#e0e6e2', '#87958c', '#5c6a61']
+        transporting: ['#ffd0ae', '#e57a34', '#9f3d12'], atclinic: ['#b6dcff', '#3b81c9', '#245993'],
+        meal: ['#e0e6e2', '#87958c', '#5c6a61'], resource: ['#fff5ad', '#e6c02a', '#9a7a05']
     };
     return Object.entries(colors).map(([status, stops]) => `<radialGradient id="${prefix}-${status}" cx="32%" cy="25%" r="75%"><stop offset="0" stop-color="${stops[0]}"/><stop offset=".55" stop-color="${stops[1]}"/><stop offset="1" stop-color="${stops[2]}"/></radialGradient>`).join('');
 }
@@ -1128,7 +1133,7 @@ function venueTeamMarker(team, post, x, markerY, labelWidth = 0, gradientPrefix 
         countdown = `<text x="${x}" y="${markerY - 16}" text-anchor="middle" class="venue-meal-countdown" data-deadline="${deadline}" data-overdue="${timing.overdue}" role="timer" aria-live="off" aria-label="Meal break: ${timing.description}">${timing.overdue ? '+' : ''}${timing.timer}</text>`;
     }
     const pin = fixed ? `<path class="venue-fixed-pin" d="M-4-5H4L2-1L5 2V3H1V8H-1V3H-5V2L-2-1Z" transform="translate(${x + 11} ${markerY - 8})" aria-hidden="true"/>` : '';
-    return `<g class="venue-map-unit${team.id === selectedVenueTeam ? ' is-selected' : ''}" data-map-team="${team.id}" data-status="${team.status}"${fixed ? ' data-fixed-post="true"' : ''}${onBreak ? ' data-meal-break="true"' : ''}${team.status === 'onscene' ? ' aria-haspopup="dialog" aria-expanded="false"' : ''} role="button" tabindex="0" aria-label="Change status for ${escapeHTML(team.name)}, ${escapeHTML(post.name)}, ${statusNames[team.status]}${fixed ? ', fixed post' : ''}${onBreak ? ', on meal break' : ''}">
+    return `<g class="venue-map-unit${team.id === selectedVenueTeam ? ' is-selected' : ''}" data-map-team="${team.id}" data-status="${team.status}"${fixed ? ' data-fixed-post="true"' : ''}${onBreak ? ' data-meal-break="true"' : ''} aria-pressed="${team.id === selectedVenueTeam}" role="button" tabindex="0" aria-label="Select ${escapeHTML(team.name)}, ${escapeHTML(post.name)}, ${statusNames[team.status]}${fixed ? ', fixed post' : ''}${onBreak ? ', on meal break' : ''}">
         <title>${escapeHTML(team.name)}: ${escapeHTML(post.name)}: ${statusNames[team.status]}${fixed ? ': Fixed post' : ''}${onBreak ? ': On meal break' : ''}</title>
         <circle class="venue-unit-hit" cx="${x}" cy="${markerY - 5}" r="23"/>
         <ellipse class="venue-ball-shadow" cx="${x + 1}" cy="${markerY + 9}" rx="8" ry="2.5"/>
@@ -1582,7 +1587,7 @@ function initializeVenue() {
     });
     document.getElementById('venue-team-picker').addEventListener('change', event => {
         if (event.target.value) selectVenueTeam(event.target.value);
-        else { selectedVenueTeam = null; renderVenue(); }
+        else clearUnitSelection();
     });
     for (const name of ['dispatch', 'venue']) document.getElementById(`${name}-tab`).addEventListener('click', () => setView(name));
     document.querySelector('.view-tabs').addEventListener('keydown', event => {
@@ -1609,8 +1614,7 @@ function initializeVenue() {
     document.getElementById('venue-search').addEventListener('input', renderVenueUnits);
     document.getElementById('venue-unit-filter').addEventListener('change', renderVenueUnits);
     document.getElementById('venue-deselect').addEventListener('click', () => {
-        selectedVenueTeam = null; renderVenue();
-        venueMessage('Selection cleared.');
+        clearUnitSelection();
         document.getElementById('venue-search').focus({ preventScroll: true });
     });
     document.getElementById('venue-selected-status').addEventListener('change', event => updateStatus(selectedVenueTeam, event.target.value));
@@ -1747,7 +1751,7 @@ function initializeVenue() {
         if (callActionTeam) { event.preventDefault(); hideCallActions(true); return; }
         if (venueDrag) { suppressVenueClickUntil = Date.now() + 350; finishVenueDrag(); return; }
         if (dispatchModeActive) { event.preventDefault(); exitDispatchMode(); return; }
-        else if (activeView === 'venue' && selectedVenueTeam) { selectedVenueTeam = null; renderVenue(); venueMessage('Selection cleared.'); }
+        else if (selectedVenueTeam) clearUnitSelection();
     });
 }
 const pacificFormatter = new Intl.DateTimeFormat('en-US', {
@@ -1824,7 +1828,7 @@ function replaceBoard(board) {
     refresh();
 }
 
-if ('serviceWorker' in navigator && ['http:', 'https:'].includes(location.protocol)) {
+if ('serviceWorker' in navigator && ['http:', 'https:'].includes(location.protocol) && document.documentElement.dataset.preview !== 'training') {
     navigator.serviceWorker.register('./sw.js').catch(() => {
         // The dispatch board is usable online if service workers are blocked.
     });

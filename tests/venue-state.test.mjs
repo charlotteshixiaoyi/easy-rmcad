@@ -16,6 +16,7 @@ const context=vm.createContext({...browserGlobals,document,localStorage:{getItem
 const run=code=>vm.runInContext(code,context);
 const state=()=>JSON.parse(run('serializeBoard()'));
 const el=id=>document.getElementById(id);
+const selectStatus=status=>{const field=el('venue-selected-status');field.value=status;field.fire('change');};
 let passed=0;
 function test(name,action){action();console.log('PASS',name);passed++;}
 run(source);
@@ -303,17 +304,15 @@ test('a fixed team on meal break uses the meal marker and returns to its status 
  assert.equal(document.querySelector('[data-map-team="t1"] .venue-unit-ball').getAttribute('fill'),`url(#venue-ball-${state().teams.find(team=>team.id==='t1').status})`);
  assert.equal(el('t1').dataset.mealBreak,undefined);
 });
-test('tapping map teams cycles status just like the board, including Medical and Undo',()=>{
+test('map selection leaves records unchanged and explicit status controls retain Medical and Undo',()=>{
  run('suppressVenueClickUntil=0');
  const original=state();
  for(const [status,choice] of [['onscene'],['roaming','roaming'],['onscene'],['transporting','transporting'],['atclinic'],['roaming']]){
   const before=state();
   document.querySelector('[data-map-team="t1"]').click();
-  if(choice){
-   assert.deepEqual(state(),before);
-   assert.equal(el('call-actions').hidden,false);
-   document.querySelector(`[data-call-status="${choice}"]`).click();
-  }
+  assert.deepEqual(state(),before);
+  assert.equal(run('selectedVenueTeam'),'t1');
+  selectStatus(status);
   assert.equal(state().teams[0].status,status);
   assert.equal(el('status-t1').value,status);
   assert.equal(el('venue-selected-status').value,status);
@@ -330,23 +329,20 @@ test('tapping map teams cycles status just like the board, including Medical and
  run('undoChange()');assert.equal(state().teams[0].status,'atclinic');
  run('undoChange();undoChange();undoChange();undoChange();undoChange()');assert.deepEqual(state(),original);
 });
-test('keyboard activation cycles status once and keeps focus when a team moves to Medical',()=>{
+test('keyboard activation selects without changing status and moves focus to the shared controls',()=>{
  run("venueFloor='1';renderVenue();suppressVenueClickUntil=0");
- document.querySelector('[data-map-team="t1"]').fire('keydown',{key:'Enter'});
- assert.equal(state().teams[0].status,'onscene');
- document.querySelector('[data-map-team="t1"]').fire('keydown',{key:' '});
- assert.equal(state().teams[0].status,'onscene');
- assert.equal(el('call-actions').hidden,false);
- assert.equal(document.activeElement.dataset.callStatus,'roaming');
- document.fire('keydown',{key:'Escape'});
- assert.equal(el('call-actions').hidden,true);
- assert.equal(document.activeElement.dataset.mapTeam,'t1');
- document.querySelector('[data-map-team="t1"]').fire('keydown',{key:'Enter'});
- document.querySelector('[data-call-status="transporting"]').click();
- assert.equal(state().teams[0].status,'transporting');
- document.querySelector('[data-map-team="t1"]').fire('keydown',{key:'Enter'});
- assert.equal(state().teams[0].status,'atclinic');
- assert.equal(document.activeElement.id,'venue-selected-status');
+ const before=state();
+ for(const key of ['Enter',' ']){
+  document.querySelector('[data-map-team="t1"]').fire('keydown',{key});
+  assert.deepEqual(state(),before);
+  assert.equal(document.activeElement,el('venue-selected-name'));
+  assert.equal(el('call-actions').hidden,true);
+ }
+ for(const status of ['onscene','transporting','atclinic']){
+  selectStatus(status);
+  assert.equal(state().teams[0].status,status);
+  assert.equal(el('venue-selected-status').value,status);
+ }
  run("updateStatus('t1','roaming');venueFloor='all';renderVenue()");
 });
 test('dragging a map ball moves its post without changing status or firing a tap afterward',()=>{
@@ -362,7 +358,9 @@ test('dragging a map ball moves its post without changing status or firing a tap
  assert.equal(state().teams[0].status,'roaming');
  run('suppressVenueClickUntil=0');
  document.querySelector('[data-map-team="t1"]').click();
- assert.equal(state().teams[0].status,'onscene');
+ assert.equal(state().teams[0].status,'roaming');
+ assert.equal(run('selectedVenueTeam'),'t1');
+ selectStatus('onscene');
 });
 test('first-tab dragging into Pit preserves its nested assignment and Undo',()=>{
  const before=state();
@@ -518,6 +516,7 @@ test('Table Service supports map drops, Undo, backups, status taps, and meal-bre
  run('undoChange()');assert.deepEqual(state(),before);
  run("moveTeam('t1','venue-1-table-service');suppressVenueClickUntil=0");
  document.querySelector('[data-map-team="t1"]').click();
+ selectStatus('onscene');
  assert.equal(state().teams[0].status,'onscene');
  assert.equal(state().teams[0].location,'venue-1-table-service');
  assert.equal(document.querySelector('[data-map-team="t1"] .venue-unit-ball').getAttribute('fill'),`url(#venue-ball-${state().teams.find(team=>team.id==='t1').status})`);
@@ -639,8 +638,8 @@ test('Unassigned stays last after custom, venue, occupied, restored and undone p
 test('one additional-location menu offers Outside of Venue, Basement and Third floor, all off by default',()=>{
  run("replaceBoard(readBoard({teams:[{id:'topt',name:'OPTIONAL',status:'onscene',location:'unassigned'}],locations:[],venue:'bill-graham'}));setView('venue')");
  const menu=el('venue-additional-locations');
- assert.equal(menu.querySelector('summary').textContent,'Add additional location');
- assert.deepEqual(menu.querySelectorAll('label').map(label=>label.textContent),['Outside of Venue','Basement','Third floor']);
+ assert.equal(menu.querySelector('summary').textContent,'Map options');
+ assert.deepEqual(menu.querySelectorAll('.additional-locations-menu label').map(label=>label.textContent),['Outside of Venue','Basement','Third floor']);
  for(const id of ['venue-show-outside','venue-show-basement','venue-show-third'])assert.equal(el(id).checked,false);
  for(const level of ['b','3'])assert.equal(document.querySelector(`[data-floor="${level}"]`),null);
  assert.equal(document.querySelector('.venue-outside-area'),null);
@@ -799,17 +798,14 @@ test('the default three floors use a larger fitted layout with no clipped slabs 
  assert.equal(document.querySelectorAll('.venue-floor').length,4);
  assert.ok(el('venue-canvas').querySelector('svg').getAttribute('viewBox').startsWith('0 0 840 '));
 });
-test('board taps support both call paths with the new labels and independent units',()=>{
+test('board selection is passive and explicit status controls preserve labels and independent units',()=>{
  run("replaceBoard(readBoard({teams:[{id:'tcycle1',name:'CYCLE-1',status:'roaming',location:'venue-1-roaming'},{id:'tcycle2',name:'CYCLE-2',status:'roaming',location:'venue-2-roaming'}],locations:[],venue:'bill-graham'}));setView('dispatch');lastDragEnd=0");
  for(const [status,choice] of [['onscene'],['roaming','roaming'],['onscene'],['transporting','transporting'],['atclinic'],['roaming']]){
   const before=state();
   el('tcycle1').click();
-  if(choice){
-   assert.deepEqual(state(),before);
-   assert.equal(el('call-actions').hidden,false);
-   assert.equal(el('call-actions-name').textContent,'CYCLE-1');
-   document.querySelector(`[data-call-status="${choice}"]`).click();
-  }
+  assert.deepEqual(state(),before);
+  assert.equal(run('selectedVenueTeam'),'tcycle1');
+  selectStatus(status);
   assert.equal(state().teams[0].status,status);
   assert.equal(state().teams[1].status,'roaming');
   assert.equal(el('status-tcycle1').value,status);
@@ -820,11 +816,12 @@ test('board taps support both call paths with the new labels and independent uni
  assert.ok(!/on scene/i.test(document.body.textContent));
  assert.ok(state().handoffLog.some(entry=>entry.message.includes('On call')));
 });
-test('map choices sit above the ball, dismiss safely, and preserve backups, reload, and Undo',()=>{
- el('tcycle1').click();
+test('legacy call actions retain placement and explicit unit controls preserve backups, reload and Undo',()=>{
+ el('tcycle1').click();selectStatus('onscene');
  run("setView('venue');suppressVenueClickUntil=0");
  const onCall=state();
  document.querySelector('[data-map-team="tcycle1"]').click();
+ run("showCallActions('tcycle1','venue')");
  assert.deepEqual(state(),onCall);
  const popup=el('call-actions');
  const ball=document.querySelector('[data-map-team="tcycle1"] .venue-unit-ball');
@@ -841,10 +838,12 @@ test('map choices sit above the ball, dismiss safely, and preserve backups, relo
  scrollWindow.innerWidth=1280;
  document.body.click();assert.equal(popup.hidden,true);assert.deepEqual(state(),onCall);
  document.querySelector('[data-map-team="tcycle1"]').click();
+ run("showCallActions('tcycle1','venue')");
  document.querySelector('[data-call-status="roaming"]').click();
  assert.equal(state().teams[0].status,'roaming');
  run('undoChange()');assert.deepEqual(state(),onCall);assert.equal(popup.hidden,true);
  document.querySelector('[data-map-team="tcycle1"]').click();
+ run("showCallActions('tcycle1','venue')");
  document.querySelector('[data-call-status="transporting"]').click();
  assert.equal(state().teams[0].status,'transporting');
  const saved=state();
@@ -854,23 +853,25 @@ test('map choices sit above the ball, dismiss safely, and preserve backups, relo
  const startupContext=vm.createContext({...browserGlobals,document:startupDocument,localStorage:{getItem:key=>startupData.get(key)??null,setItem:(key,value)=>startupData.set(key,value)},navigator:{},location:{protocol:'file:'},Intl,Date,Set,Map,JSON,Math,Object,Number,String,Array,Blob,URL,setInterval(){},setTimeout(){},confirm:()=>true});
  vm.runInContext(source,startupContext);
  startupDocument.getElementById('tcycle1').click();
+ assert.equal(JSON.parse(startupData.get('charlotte-dispatch-board-v1')).teams[0].status,'transporting');
+ const restoredStatus=startupDocument.getElementById('venue-selected-status');restoredStatus.value='atclinic';restoredStatus.fire('change');
  assert.equal(JSON.parse(startupData.get('charlotte-dispatch-board-v1')).teams[0].status,'atclinic');
- document.querySelector('[data-map-team="tcycle1"]').click();
+ document.querySelector('[data-map-team="tcycle1"]').click();selectStatus('atclinic');
  assert.equal(state().teams[0].status,'atclinic');
  run('undoChange()');assert.deepEqual(state(),saved);
- run("setView('dispatch')");el('tcycle1').click();
+ run("setView('dispatch')");el('tcycle1').click();selectStatus('atclinic');
  assert.equal(state().teams[0].status,'atclinic');
  const selector=el('status-tcycle1');selector.value='roaming';selector.fire('change');
- el('tcycle1').click();assert.equal(state().teams[0].status,'onscene');
+ el('tcycle1').click();selectStatus('onscene');assert.equal(state().teams[0].status,'onscene');
 });
-test('older saved on-scene units and activity entries use On call and both call choices',()=>{
+test('older saved on-scene units retain labels and support explicit status changes',()=>{
  run("replaceBoard(readBoard({teams:[{id:'tlegacy',name:'LEGACY',status:'onscene',location:'venue-1-polk'}],locations:[],venue:'bill-graham',handoffLog:[{at:Date.now(),team:'LEGACY',message:'Roaming → On scene'}]}));setView('dispatch')");
  assert.equal(el('tlegacy').querySelector('.team-status').textContent,'On call');
  assert.equal(state().handoffLog[0].message,'Roaming → On call');
  el('tlegacy').click();assert.equal(state().teams[0].status,'onscene');
- document.querySelector('[data-call-status="roaming"]').click();assert.equal(state().teams[0].status,'roaming');
- el('tlegacy').click();assert.equal(state().teams[0].status,'onscene');
- el('tlegacy').click();document.querySelector('[data-call-status="transporting"]').click();
+ selectStatus('roaming');assert.equal(state().teams[0].status,'roaming');
+ el('tlegacy').click();assert.equal(state().teams[0].status,'roaming');selectStatus('onscene');
+ el('tlegacy').click();selectStatus('transporting');
  assert.equal(state().teams[0].status,'transporting');
 });
 function assertPackedPost(id,count){

@@ -724,8 +724,6 @@ select option { background: var(--surface); color: var(--ink); }
 .has-workspace .board-setup-strip :is(.primary-btn, .secondary-btn) { min-height: 36px; height: 36px; padding: 6px 10px; color: var(--ink); background: transparent; border-color: var(--line-strong); }
 .board-add-controls > #undo-button { justify-self: end; }
 .is-venue-view .board-add-controls { grid-template-columns: minmax(0, 1fr); max-width: 488px; }
-.is-venue-view .board-add-controls > #location-form { display: none; }
-.is-venue-view .setup-edit-button { display: none; }
 
 /* Post signs are confined to the location board, medical area, and meal list. */
 #dispatch-panel { --post-pit: #79cecf; --post-table: #c4a7ff; --team-card-width: 160px; --team-card-min-height: 112px; }
